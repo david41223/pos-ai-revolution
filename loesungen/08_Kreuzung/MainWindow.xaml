@@ -1,0 +1,56 @@
+﻿<Window x:Class="Kreuzung.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Kreuzung" Height="620" Width="900">
+    <DockPanel Margin="10">
+        <!-- oben: Eingaben -->
+        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal">
+            <Label Content="Anzahl Autos:"/>
+            <TextBox Name="txtCount" Width="50" Margin="3" Text="10"/>
+            <Label Content="Kreuzung:" Margin="15,0,0,0"/>
+            <ComboBox Name="cmbCrossroad" Width="170" Margin="3" SelectedIndex="0">
+                <ComboBoxItem Content="Kleine Kreuzung"/>
+                <ComboBoxItem Content="Mehrere Spuren"/>
+                <ComboBoxItem Content="Ampel"/>
+                <ComboBoxItem Content="Sensor-Ampel"/>
+            </ComboBox>
+            <Button Name="btnStart" Content="Start" Width="80" Margin="15,3,3,3" Click="btnStart_Click"/>
+        </StackPanel>
+        <Label Name="lblAmpel" DockPanel.Dock="Top" Content="Ampel: -" FontWeight="Bold"/>
+
+        <!-- 3 x 3 Raster: die ListBoxen liegen wie die Himmelsrichtungen, in der Mitte die Kreuzung -->
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="*"/>
+                <RowDefinition Height="*"/>
+                <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
+
+            <DockPanel Grid.Row="0" Grid.Column="1" Margin="3">
+                <Label DockPanel.Dock="Top" Content="Nord"/>
+                <ListBox Name="lstNord"/>
+            </DockPanel>
+            <DockPanel Grid.Row="1" Grid.Column="0" Margin="3">
+                <Label DockPanel.Dock="Top" Content="West"/>
+                <ListBox Name="lstWest"/>
+            </DockPanel>
+            <DockPanel Grid.Row="1" Grid.Column="1" Margin="3">
+                <Label DockPanel.Dock="Top" Content="Kreuzung"/>
+                <ListBox Name="lstCrossroad"/>
+            </DockPanel>
+            <DockPanel Grid.Row="1" Grid.Column="2" Margin="3">
+                <Label DockPanel.Dock="Top" Content="Ost"/>
+                <ListBox Name="lstOst"/>
+            </DockPanel>
+            <DockPanel Grid.Row="2" Grid.Column="1" Margin="3">
+                <Label DockPanel.Dock="Top" Content="Süd"/>
+                <ListBox Name="lstSued"/>
+            </DockPanel>
+        </Grid>
+    </DockPanel>
+</Window>

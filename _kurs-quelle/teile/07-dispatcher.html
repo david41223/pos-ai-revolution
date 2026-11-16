@@ -1,0 +1,333 @@
+<section id="m7" data-nav="7 · Threads + GUI (Dispatcher)" data-group="Module" data-min="15">
+<h2>7 · Threads + GUI: der Dispatcher</h2>
+<p class="wozu"><b>Wozu?</b> In HÜ 3–9 müssen Threads etwas im Fenster anzeigen (Status, ListBox-Zeile, Fortschritt, Pixel). Das ist die Stelle, an der in der PA am häufigsten ein Absturz passiert.</p>
+
+<h3>Die Regel</h3>
+<p>Controls gehören dem <b>GUI-Thread</b> (der Thread, der das Fenster erzeugt hat und in dem alle Handler laufen). Greift ein anderer Thread auf ein Control zu – auch nur lesend –, kommt:</p>
+<p class="err">System.InvalidOperationException: The calling thread cannot access this object because a different thread owns it.<br>(deutsch: „Der aufrufende Thread kann nicht auf dieses Objekt zugreifen, da sich das Objekt im Besitz eines anderen Threads befindet.“)</p>
+<p>Lösung: Der Thread gibt dem GUI-Thread über den <b>Dispatcher</b> einen Auftrag („führ diesen Code bei dir aus“).</p>
+
+<h3>Das Muster (beide Varianten stehen in der Angabe von HÜ 3)</h3>
+@@cs
+// Variante 1: BeginInvoke - Auftrag abgeben und sofort weiterlaufen
+textbox.Dispatcher.BeginInvoke(new Action(() =>
+{
+    textbox.Text = "denkt";
+    textbox.Background = Brushes.White;
+}));
+
+// Variante 2: Invoke - Auftrag abgeben und WARTEN, bis der GUI-Thread ihn erledigt hat
+textbox.Dispatcher.Invoke(new Action(() =>
+{
+    textbox.Text = "denkt";
+    textbox.Background = Brushes.White;
+}));
+@@end
+<table>
+<tr><th></th><th><code>BeginInvoke</code></th><th><code>Invoke</code></th></tr>
+<tr><td>Thread wartet auf die GUI?</td><td>nein</td><td>ja</td></tr>
+<tr><td>Wert aus der GUI zurückholen</td><td>nein</td><td>ja (so liest <code>getPixelThreaded</code> in der Floodfill-Vorlage einen Pixel)</td></tr>
+<tr><td>Fenster wird geschlossen, Thread läuft noch</td><td>Auftrag verfällt einfach</td><td><span class="err">TaskCanceledException</span> im Thread</td></tr>
+<tr><td>Deadlock-Gefahr</td><td>keine</td><td>ja, wenn der GUI-Thread gerade auf diesen Thread wartet (<code>Join</code> oder dasselbe <code>lock</code>)</td></tr>
+</table>
+<details><summary>Die „ausführliche“ Schreibweise aus der Angabe von HÜ 3 – zum Wiedererkennen</summary>
+<p>Die Angabe zeigt <code>BeginInvoke</code> auch in einer langen Form mit Priorität und einem anderen Delegate-Typ. Sie macht dasselbe wie Variante 1; du musst sie nicht schreiben können, nur lesen.</p>
+@@cs
+try
+{
+    textbox.Dispatcher.BeginInvoke(
+        System.Windows.Threading.DispatcherPriority.Normal,                      // Dringlichkeit des Auftrags
+        new System.Windows.Threading.DispatcherOperationCallback(delegate       // "delegate" = ältere Schreibweise für ein Lambda
+        {
+            textbox.Text = "denkt";
+            textbox.Background = Brushes.White;
+            textbox.UpdateLayout();
+            return null;                                                         // dieser Delegate-Typ verlangt einen Rückgabewert
+        }), null);
+}
+catch (Exception ex)
+{
+    System.Diagnostics.Debug.WriteLine(ex.ToString());
+}
+@@end
+</details>
+<p><b>Die Lösungen im Kurs verwenden <code>BeginInvoke</code></b> für alle Anzeigen und <code>Invoke</code> nur dort, wo ein Wert zurückkommen muss. Welcher Dispatcher? Jedes Control hat einen (<code>textbox.Dispatcher</code>) – es ist immer derselbe. In <code>MainWindow</code> selbst genügt <code>Dispatcher.BeginInvoke(…)</code>.</p>
+
+<h3>Vollständiges Beispiel: Zähler-Thread mit Start und Stopp</h3>
+@@xaml check=m7a/MainWindow.xaml
+<Window x:Class="DispatcherDemo.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Dispatcher-Demo" Height="160" Width="360">
+    <StackPanel Margin="10">
+        <StackPanel Orientation="Horizontal">
+            <Label Content="Pause (ms):"/>
+            <TextBox Name="txtDelay" Width="60" Margin="3" Text="100"/>
+            <Button Name="btnStart" Content="Start" Width="70" Margin="3" Click="btnStart_Click"/>
+            <Button Name="btnStop" Content="Stopp" Width="70" Margin="3" IsEnabled="False" Click="btnStop_Click"/>
+        </StackPanel>
+        <Label Name="lblCount" Content="0" FontSize="24"/>
+    </StackPanel>
+</Window>
+@@end
+@@cs check=m7a/MainWindow.xaml.cs
+using System;
+using System.Threading;
+using System.Windows;
+
+namespace DispatcherDemo
+{
+    public partial class MainWindow : Window
+    {
+        private Thread thread;
+        private bool running;
+        private int delay;
+
+        public MainWindow()
+        {
+            InitializeComponent();
+        }
+
+        private void btnStart_Click(object sender, RoutedEventArgs e)
+        {
+            // GUI-Werte HIER lesen (GUI-Thread) und in einem Feld merken - der Thread darf txtDelay nicht anfassen
+            if (!int.TryParse(txtDelay.Text, out delay) || delay < 1)
+            {
+                MessageBox.Show("Bitte eine Zahl ab 1 eingeben!");
+                return;
+            }
+
+            running = true;
+            thread = new Thread(Count);
+            thread.IsBackground = true;
+            thread.Start();
+
+            btnStart.IsEnabled = false;
+            btnStop.IsEnabled = true;
+        }
+
+        private void btnStop_Click(object sender, RoutedEventArgs e)
+        {
+            running = false;
+            thread.Interrupt();
+            btnStart.IsEnabled = true;
+            btnStop.IsEnabled = false;
+        }
+
+        // läuft im eigenen Thread
+        private void Count()
+        {
+            try
+            {
+                int i = 0;
+                while (running)
+                {
+                    i++;
+                    int value = i;      // Kopie: Das Lambda läuft später, i hat sich bis dahin vielleicht geändert
+                    Dispatcher.BeginInvoke(new Action(() =>
+                    {
+                        lblCount.Content = value;       // dieser Block läuft im GUI-Thread
+                    }));
+                    Thread.Sleep(delay);
+                }
+            }
+            catch (ThreadInterruptedException)
+            {
+                // Stopp gedrückt
+            }
+        }
+    }
+}
+@@end
+
+<h3>Vier Dinge, die man dabei falsch macht</h3>
+<ol>
+  <li><b>Lesen ist auch verboten.</b> <code>int.Parse(txtDelay.Text)</code> im Thread stürzt genauso ab. Werte im Button-Handler lesen und als Feld, Konstruktor-Parameter oder Datenobjekt mitgeben.</li>
+  <li><b>Das Lambda läuft später.</b> Bei <code>BeginInvoke</code> wird der Block erst ausgeführt, wenn der GUI-Thread Zeit hat. Verwendet er eine Variable, die sich inzwischen ändert, zeigt er den neuen Wert. Deshalb: Text/Zahl vorher in eine lokale Variable kopieren.</li>
+  <li><b>Im Handler nicht auf Threads warten.</b> <code>thread.Join()</code> im Button-Handler friert das Fenster ein. Soll nach dem Ende aller Threads etwas passieren (Start-Button wieder freigeben), starte dafür einen eigenen kleinen Thread:
+@@cs
+Thread waiter = new Thread(() =>
+{
+    foreach (Car car in cars)
+    {
+        car.thread.Join();                       // hier darf gewartet werden
+    }
+    Dispatcher.BeginInvoke(new Action(() =>
+    {
+        btnStart.IsEnabled = true;               // zurück im GUI-Thread
+    }));
+});
+waiter.IsBackground = true;
+waiter.Start();
+@@end
+  </li>
+  <li><b>Was nur der GUI-Thread anfasst, braucht kein lock.</b> Alle Dispatcher-Aufträge laufen nacheinander im selben Thread. Ein Zähler, der nur in solchen Blöcken verändert wird (<code>progressBar1.Value++</code>, „wie viele Berechnungen laufen noch“), ist automatisch sicher.</li>
+</ol>
+
+<details><summary>Zusatz: dasselbe mit <code>async</code>/<code>await</code> (kommt in keiner Hausübung vor)</summary>
+<p>Moderne Kurzform für „rechne im Hintergrund, zeig danach das Ergebnis“. <code>Task.Run</code> lässt die Methode im ThreadPool laufen; nach dem <code>await</code> geht es automatisch im GUI-Thread weiter – ohne Dispatcher. Der Handler bekommt dafür das Wort <code>async</code>.</p>
+@@xaml check=m7b/MainWindow.xaml
+<Window x:Class="AsyncDemo.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="async/await" Height="140" Width="320">
+    <StackPanel Margin="10">
+        <Button Name="btnCalc" Content="Lange Berechnung starten" Click="btnCalc_Click"/>
+        <Label Name="lblResult" Content="-"/>
+    </StackPanel>
+</Window>
+@@end
+@@cs check=m7b/MainWindow.xaml.cs
+using System.Threading;
+using System.Threading.Tasks;
+using System.Windows;
+
+namespace AsyncDemo
+{
+    public partial class MainWindow : Window
+    {
+        public MainWindow()
+        {
+            InitializeComponent();
+        }
+
+        private int Calculate()
+        {
+            Thread.Sleep(3000);         // steht für eine lange Berechnung
+            return 42;
+        }
+
+        private async void btnCalc_Click(object sender, RoutedEventArgs e)
+        {
+            btnCalc.IsEnabled = false;
+            lblResult.Content = "rechnet ...";
+
+            int result = await Task.Run(() => Calculate());   // läuft im Hintergrund, das Fenster bleibt bedienbar
+
+            lblResult.Content = result;                        // wieder im GUI-Thread - kein Dispatcher nötig
+            btnCalc.IsEnabled = true;
+        }
+    }
+}
+@@end
+<p>Für die PA gilt trotzdem: Verlangt die Angabe <code>Thread</code> oder <code>ThreadPool</code>, dann nimm das.</p>
+</details>
+
+<div class="box fehler">
+<h4>Häufige Fehler</h4>
+<ul>
+  <li><span class="err">InvalidOperationException: The calling thread cannot access this object …</span> – Control-Zugriff ohne Dispatcher. Achtung: Auch ein <b>neues</b> GUI-Objekt (<code>new ListBoxItem()</code>) gehört dem Thread, der es erzeugt – also im GUI-Thread erzeugen.</li>
+  <li><span class="err">System.Threading.Tasks.TaskCanceledException: A task was canceled.</span> beim Schließen des Fensters – ein Thread hing gerade in <code>Dispatcher.Invoke</code>. Harmlos, aber unschön: <code>BeginInvoke</code> verwenden.</li>
+  <li>Fenster eingefroren nach „Stopp“ – im Handler steht <code>Join()</code>, und der Thread wartet seinerseits in <code>Invoke</code> auf den GUI-Thread: Deadlock.</li>
+  <li>Fenster ruckelt oder friert ein – der Thread schickt in einer Schleife ohne Pause Tausende <code>BeginInvoke</code>-Aufträge. Seltener aktualisieren.</li>
+  <li><span class="err">CS1660: Cannot convert lambda expression to type 'Delegate'</span> – das <code>new Action(…)</code> um das Lambda fehlt.</li>
+</ul>
+</div>
+
+<div class="task">
+<h4>Mini-Check 1: Wo ist der Bug?</h4>
+@@cs
+private void Worker(object a)
+{
+    int n = int.Parse(txtNumber.Text);
+    int prim = Prim(n);
+    Dispatcher.BeginInvoke(new Action(() =>
+    {
+        listBox1.Items.Add(prim);
+    }));
+}
+@@end
+<details><summary>Antwort</summary><p>Die erste Zeile liest <code>txtNumber.Text</code> im Worker-Thread → <span class="err">InvalidOperationException</span>. Die Zahl muss im Button-Handler gelesen und als Parameter mitgegeben werden: <code>int n = (int)a;</code></p></details>
+</div>
+
+<div class="task">
+<h4>Mini-Check 2: Was zeigt das Label am Ende?</h4>
+@@cs
+private void Run()          // eigener Thread
+{
+    string status = "wartet";
+    lblStatus.Dispatcher.BeginInvoke(new Action(() =>
+    {
+        lblStatus.Content = status;
+    }));
+    status = "fährt";
+}
+@@end
+<details><summary>Antwort</summary><p>Sehr wahrscheinlich „fährt“. Das Lambda läuft erst später im GUI-Thread und liest dann den <b>aktuellen</b> Inhalt von <code>status</code>. Abhilfe: <code>string text = status;</code> vor dem <code>BeginInvoke</code> und im Lambda <code>text</code> verwenden.</p></details>
+</div>
+
+<div class="task">
+<h4>Code-Übung: Fortschrittsbalken</h4>
+<p>Fenster mit Button „Start“, <code>ProgressBar</code> und Label. Ein Klick startet einen Thread, der von 1 bis 100 zählt (je 30 ms Pause) und dabei Balken und Label („37 %“) aktualisiert. Während er läuft, ist der Button deaktiviert; am Ende wird er wieder aktiv und das Label zeigt „Fertig“.</p>
+<details><summary>Hinweis 1</summary><p>Im Handler: Button deaktivieren, <code>new Thread(Work)</code>, <code>IsBackground = true</code>, <code>Start()</code>. In <code>Work</code>: Schleife mit <code>Thread.Sleep(30)</code> und einem <code>Dispatcher.BeginInvoke</code> pro Durchlauf.</p></details>
+<details><summary>Hinweis 2</summary><p>Kopiere den Schleifenzähler vor dem <code>BeginInvoke</code> in eine lokale Variable (<code>int value = i;</code>). Das Freigeben des Buttons am Ende gehört ebenfalls in einen <code>BeginInvoke</code>-Block – der Thread selbst darf <code>btnStart</code> nicht anfassen.</p></details>
+<details><summary>Lösung</summary>
+@@xaml check=m7c/MainWindow.xaml
+<Window x:Class="Fortschritt.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Fortschritt" Height="160" Width="360">
+    <StackPanel Margin="10">
+        <Button Name="btnStart" Content="Start" Width="80" HorizontalAlignment="Left" Click="btnStart_Click"/>
+        <ProgressBar Name="progressBar1" Height="22" Margin="0,8,0,0" Maximum="100"/>
+        <Label Name="lblStatus" Content="Bereit"/>
+    </StackPanel>
+</Window>
+@@end
+@@cs check=m7c/MainWindow.xaml.cs
+using System;
+using System.Threading;
+using System.Windows;
+
+namespace Fortschritt
+{
+    public partial class MainWindow : Window
+    {
+        public MainWindow()
+        {
+            InitializeComponent();
+        }
+
+        private void btnStart_Click(object sender, RoutedEventArgs e)
+        {
+            btnStart.IsEnabled = false;
+            Thread thread = new Thread(Work);
+            thread.IsBackground = true;
+            thread.Start();
+        }
+
+        private void Work()
+        {
+            for (int i = 1; i <= 100; i++)
+            {
+                Thread.Sleep(30);
+                int value = i;
+                Dispatcher.BeginInvoke(new Action(() =>
+                {
+                    progressBar1.Value = value;
+                    lblStatus.Content = value + " %";
+                }));
+            }
+
+            Dispatcher.BeginInvoke(new Action(() =>
+            {
+                lblStatus.Content = "Fertig";
+                btnStart.IsEnabled = true;
+            }));
+        }
+    }
+}
+@@end
+</details>
+</div>
+
+<div class="box merke">
+<h4>Merke</h4>
+<ul>
+  <li>Aus einem Thread nie direkt auf Controls zugreifen – weder schreiben noch lesen.</li>
+  <li>Auswendig: <code>control.Dispatcher.BeginInvoke(new Action(() =&gt; { … }));</code></li>
+  <li>Eingaben im Handler lesen und mitgeben; Werte fürs Lambda vorher in lokale Variablen kopieren.</li>
+  <li>Kein <code>Join</code>/<code>Sleep</code> im GUI-Thread; Threads mit <code>IsBackground = true</code>.</li>
+</ul>
+</div>
+</section>

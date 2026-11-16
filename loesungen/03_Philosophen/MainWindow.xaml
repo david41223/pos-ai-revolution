@@ -1,0 +1,55 @@
+﻿<Window x:Class="Philosophen.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Die speisenden Philosophen" Height="300" Width="760">
+    <Grid Margin="10">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="120"/>
+            <ColumnDefinition Width="*"/>
+            <ColumnDefinition Width="190"/>
+            <ColumnDefinition Width="70"/>
+        </Grid.ColumnDefinitions>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <!-- Spalte 0: Namen, Spalte 1: Status -->
+        <TextBox Name="txtName1" Grid.Row="0" Grid.Column="0" Margin="3" Text="Platon"/>
+        <TextBox Name="txtName2" Grid.Row="1" Grid.Column="0" Margin="3" Text="Sokrates"/>
+        <TextBox Name="txtName3" Grid.Row="2" Grid.Column="0" Margin="3" Text="Kant"/>
+        <TextBox Name="txtName4" Grid.Row="3" Grid.Column="0" Margin="3" Text="Hegel"/>
+        <TextBox Name="txtName5" Grid.Row="4" Grid.Column="0" Margin="3" Text="Nietzsche"/>
+
+        <TextBox Name="txtStatus1" Grid.Row="0" Grid.Column="1" Margin="3" IsReadOnly="True"/>
+        <TextBox Name="txtStatus2" Grid.Row="1" Grid.Column="1" Margin="3" IsReadOnly="True"/>
+        <TextBox Name="txtStatus3" Grid.Row="2" Grid.Column="1" Margin="3" IsReadOnly="True"/>
+        <TextBox Name="txtStatus4" Grid.Row="3" Grid.Column="1" Margin="3" IsReadOnly="True"/>
+        <TextBox Name="txtStatus5" Grid.Row="4" Grid.Column="1" Margin="3" IsReadOnly="True"/>
+
+        <!-- Spalte 2 + 3: Zeiten -->
+        <Label Grid.Row="0" Grid.Column="2" Content="Denkzeit (Durchschnitt):"/>
+        <Label Grid.Row="1" Grid.Column="2" Content="Denkzeit (Varianz):"/>
+        <Label Grid.Row="2" Grid.Column="2" Content="Esszeit (Durchschnitt):"/>
+        <Label Grid.Row="3" Grid.Column="2" Content="Esszeit (Varianz):"/>
+        <Label Grid.Row="4" Grid.Column="2" Content="Gabel aufnehmen:"/>
+
+        <TextBox Name="txtThinkTime" Grid.Row="0" Grid.Column="3" Margin="3" Text="1000"/>
+        <TextBox Name="txtThinkVariance" Grid.Row="1" Grid.Column="3" Margin="3" Text="200"/>
+        <TextBox Name="txtEatTime" Grid.Row="2" Grid.Column="3" Margin="3" Text="200"/>
+        <TextBox Name="txtEatVariance" Grid.Row="3" Grid.Column="3" Margin="3" Text="40"/>
+        <TextBox Name="txtForkTime" Grid.Row="4" Grid.Column="3" Margin="3" Text="40"/>
+
+        <Label Grid.Row="5" Grid.Column="2" Grid.ColumnSpan="2" Content="Alle Zeiten in ms"/>
+
+        <StackPanel Grid.Row="6" Grid.Column="0" Grid.ColumnSpan="4" Orientation="Horizontal" Margin="0,10,0,0">
+            <Button Name="btnStart" Content="Start" Width="80" Margin="3" Click="btnStart_Click"/>
+            <Button Name="btnStop" Content="Stopp" Width="80" Margin="3" IsEnabled="False" Click="btnStop_Click"/>
+        </StackPanel>
+    </Grid>
+</Window>

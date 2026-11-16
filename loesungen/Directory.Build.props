@@ -1,0 +1,6 @@
+<Project>
+  <PropertyGroup>
+    <!-- Nur damit die WPF-Projekte auch unter Linux kompilieren (dotnet build). Unter Windows ohne Wirkung. -->
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+  </PropertyGroup>
+</Project>

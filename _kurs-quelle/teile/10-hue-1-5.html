@@ -1,0 +1,468 @@
+<section id="h1" data-nav="HÜ 1 · Multithreaded Counter" data-group="Hausübungen nachbauen" data-min="8">
+<h2>HÜ 1 · Multithreaded Counter</h2>
+<p><b>Angabe in Kurzform:</b> Konsolenprojekt. Eine Klasse, in der mindestens 3 Threads gemeinsam einen Counter hochzählen. Jeder Thread hat eine ID (ab 2) und gibt nach jeder Erhöhung eine Zeile aus, wenn <code>counter % id == 0</code>. Alle Threads möglichst gleichzeitig starten, mehrmals laufen lassen, Ausgabe analysieren. (Thread-Anzahl und Erhöhungen laut Angabe per Befehlszeile – in der Lösung feste Werte.)</p>
+<p><b>Module:</b> <a href="#m2">2 (Konsole)</a>, <a href="#m3">3 (Klassen)</a>, <a href="#m5">5 (Threads, Parameter, Join)</a>, <a href="#m6">6 (Race Condition, lock)</a></p>
+
+<h3>Lösungsplan</h3>
+<ol>
+  <li>Konsolen-App anlegen, Klasse <code>Counter</code> hinzufügen.</li>
+  <li>Felder: <code>counter</code> (gemeinsam), <code>increments</code>, <code>Thread[] threads</code>.</li>
+  <li>Konstruktor: Threads <b>erzeugen</b> mit <code>new ParameterizedThreadStart(Count)</code>.</li>
+  <li><code>Run()</code>: Schleife 1 startet alle mit <code>Start(i + 2)</code>, Schleife 2 macht <code>Join</code>, dann Endstand ausgeben (erwartet: Threads × Erhöhungen).</li>
+  <li><code>Count(object o)</code>: ID zurückwandeln, Schleife: <code>counter++</code> und der <code>if</code>-Block aus der Angabe.</li>
+  <li><b>Analyse:</b> Es erscheinen Zeilen mit „Modulo: 1“ oder „Modulo: 2“, obwohl nur bei 0 ausgegeben wird – zwischen <code>if</code> und <code>WriteLine</code> hat ein anderer Thread weitergezählt. Manchmal ist auch der Endstand zu klein (verlorene Erhöhungen). Mit <code>lock</code> um Erhöhen + Ausgabe verschwindet beides.</li>
+</ol>
+
+<h3>Gerüst</h3>
+@@cs check=g1/Program.cs
+using System;
+using System.Threading;
+
+namespace MultithreadedCounter
+{
+    class Counter
+    {
+        private int counter = 0;
+        // TODO: Felder für die Anzahl der Erhöhungen und das Thread-Array
+
+        public Counter(int threadCount, int increments)
+        {
+            // TODO: Threads erzeugen (noch nicht starten)
+        }
+
+        public void Run()
+        {
+            // TODO: alle starten (ID = Index + 2 mitgeben)
+            // TODO: auf alle warten
+            // TODO: erwarteten und tatsächlichen Endstand ausgeben
+        }
+
+        private void Count(object o)
+        {
+            int id = (int)o;
+            // TODO: increments-mal: counter erhöhen, danach der if-Block aus der Angabe
+        }
+    }
+
+    class Program
+    {
+        static void Main(string[] args)
+        {
+            // TODO: Counter mit festen Werten erzeugen und Run() aufrufen
+        }
+    }
+}
+@@end
+
+<details><summary>Musterlösung</summary>
+<p>Mit <code>useLock = true</code> in <code>Main</code> siehst du den Unterschied.</p>
+@@include cs loesungen/01_MultithreadedCounter/Counter.cs
+@@include cs loesungen/01_MultithreadedCounter/Program.cs
+</details>
+<p><label class="check"><input type="checkbox" data-id="h1-selbsttest"> Selbsttest: Kann ich das in 15 Minuten ohne Nachschauen?</label></p>
+</section>
+
+<section id="h2" data-nav="HÜ 2 · Primzahlberechnung" data-group="Hausübungen nachbauen" data-min="8">
+<h2>HÜ 2 · Primzahlberechnung</h2>
+<p><b>Angabe in Kurzform:</b> Gegeben ist ein Konsolenprogramm, das alle Primzahlen bis zu einem Höchstwert in einem Thread berechnet. Daraus eine Multithreaded-Version machen und die Laufzeiten für verschiedene Höchstwerte und Thread-Anzahlen in einer Tabelle mit der Single-Thread-Version vergleichen (mindestens einmal mit so vielen Threads wie Prozessoren).</p>
+<p><b>Module:</b> <a href="#m2">2 (<code>out</code>, <code>List</code>)</a>, <a href="#m3">3 (Klassen)</a>, <a href="#m5">5 (Threads, Join)</a>, <a href="#m6">6 (was braucht kein lock)</a></p>
+
+<h3>Die Schwierigkeit</h3>
+<p>Der Originalcode teilt jede Zahl durch die <b>bisher gefundenen</b> Primzahlen. Ein Thread, der bei 800 000 beginnt, hat diese Liste aber nicht. Würden alle Threads in eine gemeinsame Liste schreiben, bräuchte jeder Zugriff ein lock – langsamer als ein Thread allein.</p>
+
+<h3>Lösungsplan</h3>
+<ol>
+  <li><b>Teiler-Liste vorab:</b> Um eine Zahl bis <code>max</code> zu testen, reichen die Primzahlen bis <code>√max</code>. Die berechnet der Originalcode in einem Thread in Millisekunden. Danach wird diese Liste von allen nur noch <b>gelesen</b> → kein lock.</li>
+  <li><b>Arbeit verteilen:</b> Die ungeraden Zahlen ab 5 reihum: Thread <code>k</code> von <code>n</code> Threads testet <code>5 + 2k</code>, dann immer <code>+ 2n</code>. So hat jeder gleich viele kleine und große Zahlen.</li>
+  <li><b>Klasse <code>PrimWorker</code>:</b> Start, Schrittweite, max, Teiler-Liste; Ergebnisfelder <code>Number</code> und <code>MaxPrim</code>; ein <code>Thread</code>. Jeder Worker schreibt nur in sein eigenes Objekt → kein lock.</li>
+  <li><b>Main:</b> Worker erzeugen → alle starten → alle <code>Join</code> → Ergebnisse addieren (+2 für die Primzahlen 2 und 3).</li>
+  <li><b>Zeit messen</b> mit <code>Stopwatch</code>: <code>watch.Restart(); … watch.Stop(); watch.ElapsedMilliseconds</code>. Das <code>Join</code> muss <b>vor</b> dem <code>Stop</code> stehen.</li>
+  <li><b>Kontrolle:</b> Anzahl und höchste Primzahl müssen mit der Single-Thread-Version übereinstimmen (100 000 → 9592).</li>
+</ol>
+<div class="box tipp"><p><b>Zur Tabelle:</b> Bei kleinen Höchstwerten sind mehr Threads <i>langsamer</i> – das Erzeugen und Starten kostet mehr, als die Verteilung bringt. Erst bei großen Werten lohnt es sich. Genau das zeigt auch die Beispieltabelle der Angabe.</p></div>
+
+<h3>Gerüst</h3>
+@@cs check=g2/Program.cs
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Threading;
+
+namespace Primzahlen
+{
+    class PrimWorker
+    {
+        // TODO: Felder start, step, max, basePrims
+        public int Number = 0;
+        public int MaxPrim = 0;
+        public Thread Thread;
+
+        public PrimWorker(int start, int step, int max, List<int> basePrims)
+        {
+            // TODO: Parameter merken, Thread erzeugen
+        }
+
+        private void Run()
+        {
+            // TODO: für i = start; i < max; i += step:
+            //         durch alle basePrims teilen, bis n * n > i (-> Primzahl) oder Rest 0 (-> keine)
+            // TODO: Ergebnis am Ende in Number und MaxPrim schreiben
+        }
+    }
+
+    class Program
+    {
+        static void Main(string[] args)
+        {
+            int max = 1600000;
+            int threadCount = Environment.ProcessorCount;
+            Stopwatch watch = new Stopwatch();
+
+            // TODO 1: Zeit der Originalversion messen (Prim aus der Angabe)
+            // TODO 2: Teiler-Liste bis Wurzel(max) berechnen
+            // TODO 3: threadCount Worker erzeugen (start = 5 + 2 * k, step = 2 * threadCount), starten, Join
+            // TODO 4: Ergebnisse zusammenzählen, Zeiten ausgeben
+        }
+
+        // TODO: Prim(...) aus der Angabe hierher kopieren und so umbauen, dass man auch die Liste bekommt
+    }
+}
+@@end
+
+<details><summary>Musterlösung</summary>
+<p>Die Lösung gibt gleich die ganze Vergleichstabelle aus (feste Werte in <code>maxValues</code> und <code>threadCounts</code>).</p>
+@@include cs loesungen/02_Primzahlberechnung/Program.cs
+</details>
+<p><label class="check"><input type="checkbox" data-id="h2-selbsttest"> Selbsttest: Kann ich das in 25 Minuten ohne Nachschauen?</label></p>
+</section>
+
+<section id="h3" data-nav="HÜ 3 · Speisende Philosophen" data-group="Hausübungen nachbauen" data-min="15">
+<h2>HÜ 3 · Die speisenden Philosophen</h2>
+<p><b>Angabe in Kurzform:</b> WPF. Fünf Philosophen, fünf Gabeln. Jeder denkt, nimmt dann erst die linke, dann die rechte Gabel, isst und legt beide zurück. GUI: 5 Namen, 5 Status-Felder (weiß = denkt, grün = isst, rot = wartet), Denk- und Esszeit jeweils mit Durchschnitt und Varianz, Zeit fürs Gabel-Aufnehmen, Hinweis „alle Zeiten in ms“, Start und Stopp. Klassen <code>Philosopher</code> und <code>Fork</code>. Nie zwei Philosophen an derselben Gabel. Stopp über eine <code>bool</code>-Eigenschaft und <code>Thread.Interrupt()</code>.</p>
+<p><b>Module:</b> <a href="#m4">4 (Grid, TextBox, Farben)</a>, <a href="#m5">5 (Stopp-Flag + Interrupt)</a>, <a href="#m6">6 (Wait/Pulse, Deadlock)</a>, <a href="#m7">7 (Dispatcher)</a>, <a href="#m9">9 (Bauplan)</a></p>
+
+<h3>Lösungsplan</h3>
+<ol>
+  <li><b>GUI:</b> <code>Grid</code> mit 4 Spalten (Name, Status, Beschriftung, Zeit) und 7 Zeilen. Controls: <code>txtName1..5</code>, <code>txtStatus1..5</code>, fünf Zeit-TextBoxen mit den Vorgabewerten 1000 / 200 / 200 / 40 / 40, Label, <code>btnStart</code>, <code>btnStop</code>.</li>
+  <li><b><code>Fork</code> (Ressource):</b> <code>taken</code> + <code>lockObj</code>; <code>Take()</code> wartet mit <code>while (taken) Monitor.Wait</code>, <code>PutBack()</code> gibt frei und macht <code>PulseAll</code>.</li>
+  <li><b><code>Philosopher</code> (Akteur):</b> Name, linke und rechte Gabel, seine Status-TextBox, <code>Running</code>, Thread, eigenes <code>Random</code>. Die Zeiten sind <code>static</code> (gelten für alle).</li>
+  <li><b>Thread-Methode:</b> <code>try { while (Running) { denken → links nehmen → Sleep(ForkTime) → rechts nehmen → Sleep(ForkTime) → essen → zurücklegen } } catch (ThreadInterruptedException) { }</code>. Das Zurücklegen steht in <code>finally</code>, damit beim Stoppen keine Gabel belegt bleibt.</li>
+  <li><b>Start-Handler:</b> Zeiten mit <code>TryParse</code> lesen → 5 Gabeln erzeugen → 5 Philosophen (Philosoph <code>i</code>: Gabeln <code>i</code> und <code>(i + 1) % 5</code>) → alle starten → Buttons umschalten.</li>
+  <li><b>Stopp-Handler:</b> bei allen <code>Running = false</code> und <code>Interrupt()</code>.</li>
+</ol>
+
+<div class="box fehler">
+<h4>Stolperfallen</h4>
+<ul>
+  <li><b>Deadlock ist hier eingebaut:</b> Die Angabe schreibt „erst links, dann rechts“ vor. Nehmen alle fünf gleichzeitig die linke Gabel, warten alle für immer (alle Felder rot). Der Stopp-Button löst das auf – dafür ist <code>Interrupt()</code> da. Die Musterlösung hält sich an die Angabe. Wie man den Deadlock mit einer Änderung im Start-Handler vermeidet, steht in <a href="#m6">Modul 6</a> – das solltest du in der PA dazusagen oder einbauen können.</li>
+  <li>Zeit = Durchschnitt − Varianz + <code>rnd.Next(2 * Varianz + 1)</code>, und negative Werte auf 0 setzen.</li>
+  <li>Zweimal Start ohne neuen Thread → <span class="err">ThreadStateException</span>. In <code>Start()</code> jedes Mal <code>new Thread</code>.</li>
+  <li>In <code>Philosopher.cs</code> und <code>Fork.cs</code> die <code>using</code>-Zeilen nicht vergessen (<code>System.Threading</code>, <code>System.Windows.Controls</code>, <code>System.Windows.Media</code>).</li>
+</ul>
+</div>
+
+<h3>Gerüst</h3>
+@@cs check=g3/Philosophen.cs
+using System;
+using System.Threading;
+using System.Windows.Controls;
+using System.Windows.Media;
+
+namespace Philosophen
+{
+    public class Fork
+    {
+        private bool taken = false;
+        private object lockObj = new object();
+
+        public void Take()
+        {
+            // TODO: im lock warten, solange die Gabel belegt ist; dann belegen
+        }
+
+        public void PutBack()
+        {
+            // TODO: im lock freigeben und Wartende wecken
+        }
+    }
+
+    public class Philosopher
+    {
+        public static int ThinkTime = 1000;
+        // TODO: die anderen vier Zeiten
+
+        public bool Running { get; set; }
+
+        // TODO: Felder name, left, right, textbox, thread, rnd
+
+        public Philosopher(string name, Fork left, Fork right, TextBox textbox)
+        {
+            // TODO
+        }
+
+        public void Start()
+        {
+            // TODO: Running setzen, neuen Hintergrund-Thread mit Live starten
+        }
+
+        public void Stop()
+        {
+            // TODO: Running zurücksetzen, Thread wecken
+        }
+
+        private void Live()
+        {
+            // TODO: try { while (Running) { denken, links, rechts, essen, zurücklegen } } catch (...)
+        }
+
+        private void SetStatus(string text, Brush color)
+        {
+            // TODO: Text und Hintergrund der TextBox über den Dispatcher setzen
+        }
+    }
+}
+@@end
+
+<details><summary>Musterlösung</summary>
+@@include cs loesungen/03_Philosophen/Fork.cs
+@@include cs loesungen/03_Philosophen/Philosopher.cs
+@@include xaml loesungen/03_Philosophen/MainWindow.xaml
+@@include cs loesungen/03_Philosophen/MainWindow.xaml.cs
+</details>
+<p><label class="check"><input type="checkbox" data-id="h3-selbsttest"> Selbsttest: Kann ich das in 40 Minuten ohne Nachschauen?</label></p>
+</section>
+
+<section id="h4" data-nav="HÜ 4 · Drei Raucher" data-group="Hausübungen nachbauen" data-min="10">
+<h2>HÜ 4 · Drei Raucher</h2>
+<p><b>Angabe in Kurzform:</b> WPF. Drei Raucher haben je eine Zutat unendlich oft (Tabak, Papier, Streichhölzer). Der Händler legt, sobald der Tisch leer ist, zwei zufällige Zutaten hin. Der Raucher, dem genau diese zwei fehlen, nimmt sie und raucht. Rauchzeit einstellbar wie bei den Philosophen, Zustand jedes Rauchers sichtbar. Nur eine Person gleichzeitig am Tisch, <code>Wait</code>/<code>Pulse</code> verwenden, nie zwei Raucher an derselben Zutat. Erweiterung: Deadlock vermeiden, verhindern oder erkennen und beheben – und dokumentieren, welche Variante.</p>
+<p><b>Module:</b> <a href="#m2">2 (<code>enum</code>, <code>Random</code>)</a>, <a href="#m6">6 (Wait/Pulse, Deadlock)</a>, <a href="#m7">7 (Dispatcher)</a>, <a href="#m9">9 (Bauplan)</a></p>
+
+<h3>Lösungsplan</h3>
+<ol>
+  <li><b>GUI:</b> je eine nur lesbare TextBox für Raucher A, B, C und den Tisch; zwei TextBoxen für Rauchzeit und Varianz; Start und Stopp.</li>
+  <li><b><code>enum Ingredient { Tabak, Papier, Streichhoelzer }</code></b></li>
+  <li><b><code>Table</code> (Ressource):</b> <code>List&lt;Ingredient&gt; items</code> (leer = Tisch leer) + <code>lockObj</code>.
+    <ul>
+      <li><code>Put(a, b)</code> für den Händler: warten, solange <code>items.Count &gt; 0</code>; beide hinlegen; <code>PulseAll</code>.</li>
+      <li><code>Take(own)</code> für einen Raucher: warten, solange der Tisch leer ist <b>oder</b> seine eigene Zutat dort liegt (dann sind es nicht „seine“ zwei); alles nehmen (<code>Clear</code>); <code>PulseAll</code>.</li>
+    </ul>
+  </li>
+  <li><b><code>Smoker</code> (Akteur):</b> Schleife: Status „wartet“ → <code>table.Take(own)</code> → Status „raucht“ → <code>Sleep(Zeit)</code>.</li>
+  <li><b><code>Dealer</code> (Akteur):</b> Schleife: zufällig eine Zutat weglassen, die anderen zwei mit <code>table.Put</code> hinlegen.</li>
+  <li><b>Start/Stopp</b> wie bei den Philosophen.</li>
+</ol>
+
+<div class="box tipp">
+<h4>Erweiterung: Wo ist hier der Deadlock – und was tut die Lösung dagegen?</h4>
+<ul>
+  <li><b>Gefahr 1:</b> Raucher nehmen die Zutaten <i>einzeln</i>. Dann kann A das Papier und B den Tabak erwischen – beide warten ewig auf die zweite Zutat. <b>Verhindert</b> durch <code>Take</code>: beide Zutaten in einem Schritt, nur wenn es die passenden sind.</li>
+  <li><b>Gefahr 2:</b> <code>Pulse</code> weckt nur einen Wartenden. Trifft es den falschen Raucher, legt er sich wieder hin, der richtige schläft weiter, der Händler wartet auf den leeren Tisch → Stillstand. <b>Verhindert</b> durch <code>PulseAll</code>.</li>
+  <li>Die Leistung leidet kaum: Es wacht höchstens kurz ein Thread umsonst auf. Das steht als Kommentar oben in <code>Table.cs</code> – so ist die verlangte Dokumentation gleich erledigt.</li>
+</ul>
+</div>
+
+<h3>Gerüst</h3>
+@@cs check=g4/DreiRaucher.cs
+using System;
+using System.Collections.Generic;
+using System.Threading;
+using System.Windows.Controls;
+
+namespace DreiRaucher
+{
+    public enum Ingredient { Tabak, Papier, Streichhoelzer }
+
+    public class Table
+    {
+        private List<Ingredient> items = new List<Ingredient>();
+        private object lockObj = new object();
+
+        public void Put(Ingredient a, Ingredient b)
+        {
+            // TODO: lock; warten, solange etwas auf dem Tisch liegt; a und b hinlegen; alle wecken
+        }
+
+        public void Take(Ingredient own)
+        {
+            // TODO: lock; warten, solange der Tisch leer ist ODER own darauf liegt; Tisch leeren; alle wecken
+        }
+    }
+
+    public class Smoker
+    {
+        public bool Running { get; set; }
+        // TODO: Felder own, table, textbox, thread, rnd
+
+        public Smoker(Ingredient own, Table table, TextBox textbox)
+        {
+            // TODO
+        }
+
+        // TODO: Start(), Stop() wie beim Philosophen
+
+        private void Smoke()
+        {
+            // TODO: try { while (Running) { Status "wartet"; table.Take(own); Status "raucht"; Sleep } } catch (...)
+        }
+    }
+
+    public class Dealer
+    {
+        public bool Running { get; set; }
+        // TODO: Felder table, thread, rnd; Start(), Stop()
+
+        private void Deal()
+        {
+            // TODO: try { while (Running) { zwei zufällige Zutaten wählen; table.Put(a, b); } } catch (...)
+        }
+    }
+}
+@@end
+
+<details><summary>Musterlösung</summary>
+@@include cs loesungen/04_DreiRaucher/Table.cs
+@@include cs loesungen/04_DreiRaucher/Smoker.cs
+@@include cs loesungen/04_DreiRaucher/Dealer.cs
+@@include xaml loesungen/04_DreiRaucher/MainWindow.xaml
+@@include cs loesungen/04_DreiRaucher/MainWindow.xaml.cs
+</details>
+<p><label class="check"><input type="checkbox" data-id="h4-selbsttest"> Selbsttest: Kann ich das in 35 Minuten ohne Nachschauen?</label></p>
+</section>
+
+<section id="h5" data-nav="HÜ 5 · Floodfill" data-group="Hausübungen nachbauen" data-min="6">
+<h2>HÜ 5 · Floodfill</h2>
+<p><b>Angabe in Kurzform:</b> Ein fertiges WPF-Projekt mit einem Konturenbild (Malen nach Zahlen) ist vorgegeben. Im Handler <code>drawing_MouseLeftButtonDown</code> soll ein neuer Thread gestartet werden, der die angeklickte Fläche mit dem Floodfill-Algorithmus einfärbt: vom Startpixel aus alle Nachbarn mit der alten Farbe umfärben (4 Nachbarn: oben, unten, links, rechts).</p>
+<p><b>Module:</b> <a href="#m5">5 (Thread mit Lambda starten)</a>, <a href="#m7">7 (Dispatcher – steckt schon in den Hilfsfunktionen)</a></p>
+
+<h3>Was die Vorlage schon kann</h3>
+<table>
+<tr><th>Hilfsfunktion</th><th>Verwenden in</th></tr>
+<tr><td><code>getPixel(x, y)</code>, <code>setPixel(c, x, y)</code></td><td>nur im GUI-Thread (z. B. im Maus-Handler)</td></tr>
+<tr><td><code>getPixelThreaded(x, y)</code>, <code>setPixelThreaded(c, x, y)</code></td><td>im eigenen Thread – sie machen intern <code>_wb.Dispatcher.Invoke(…)</code></td></tr>
+<tr><td>Eigenschaft <code>Color</code></td><td>die mit den Buttons gewählte Farbe. <code>Button_Click</code> liest sie aus dem Hintergrund des geklickten Buttons – <code>(Button)sender</code> ist der Button, der das Ereignis ausgelöst hat.</td></tr>
+</table>
+<p>Der Handler rechnet die Mausposition bereits in Pixelkoordinaten um und färbt bisher nur einen einzigen Pixel.</p>
+
+<h3>Lösungsplan</h3>
+<ol>
+  <li>Im Handler: Koordinaten als <code>int</code>, alte Farbe mit <code>getPixel</code> lesen, gewählte Farbe in eine <b>lokale Variable</b> kopieren (der Benutzer kann sie während des Füllens ändern).</li>
+  <li>Nur wenn alte ≠ neue Farbe: <code>new Thread(() =&gt; FloodFill(x, y, old, _new))</code>, <code>IsBackground = true</code>, <code>Start()</code>.</li>
+  <li><code>FloodFill</code> mit einem eigenen <code>Stack&lt;Point&gt;</code>: Startpunkt hineinlegen; solange der Stack nicht leer ist: Punkt herausnehmen → außerhalb des Bildes oder andere Farbe? weiter → sonst umfärben und die vier Nachbarn hineinlegen.</li>
+</ol>
+
+<div class="box fehler">
+<h4>Stolperfallen</h4>
+<ul>
+  <li><b>Rekursion:</b> Die naheliegende rekursive Lösung ruft sich für jeden Pixel selbst auf. Bei einer großen Fläche sind das zehntausende verschachtelte Aufrufe → <span class="err">Stack overflow</span>, das Programm beendet sich sofort (nicht abfangbar). Deshalb der eigene Stack – oder dem Thread einen größeren Stack geben (Variante unten).</li>
+  <li><b>Endlosschleife:</b> Ist die neue Farbe gleich der alten, findet der Algorithmus nie ein Ende. Die Prüfung <code>!old.Equals(_new)</code> aus der Vorlage muss bleiben.</li>
+  <li><b>Bildrand:</b> Die Hilfsfunktionen tun außerhalb des Bildes nichts und liefern <code>Colors.Transparent</code>. Prüfe die Grenzen selbst, dann bist du unabhängig davon.</li>
+  <li>Im Thread <code>getPixel</code> statt <code>getPixelThreaded</code> → <span class="err">InvalidOperationException</span>.</li>
+  <li>Es ist langsam – jeder Pixel ist ein eigener Dispatcher-Aufruf. Das ist bei dieser Vorlage normal; man sieht dafür die Fläche „volllaufen“.</li>
+</ul>
+</div>
+
+<h3>Gerüst</h3>
+@@cs
+private void drawing_MouseLeftButtonDown(object sender, System.Windows.Input.MouseButtonEventArgs e)
+{
+    Point p = e.GetPosition(drawing);
+    p.X = p.X * imageWidth / drawing.ActualWidth;
+    p.Y = p.Y * imageHeigth / drawing.ActualHeight;
+
+    Color old = getPixel((int)p.X, (int)p.Y);
+    Color _new = Color;
+    if (!old.Equals(_new))
+    {
+        // TODO: Thread starten, der FloodFill mit den Pixelkoordinaten und beiden Farben aufruft
+    }
+}
+
+private void FloodFill(int startX, int startY, Color oldColor, Color newColor)
+{
+    // TODO: Stack<Point> anlegen, Startpunkt hineinlegen
+    // TODO: solange der Stack nicht leer ist:
+    //         Punkt herausnehmen
+    //         außerhalb des Bildes? -> continue
+    //         getPixelThreaded != oldColor? -> continue
+    //         setPixelThreaded(newColor, ...)
+    //         die vier Nachbarn auf den Stack legen
+}
+@@end
+
+<details><summary>Musterlösung (nur die geänderten Teile von <code>MainWindow.xaml.cs</code>)</summary>
+@@cs
+private void drawing_MouseLeftButtonDown(object sender, System.Windows.Input.MouseButtonEventArgs e)
+{
+    //Beispiel LeftButtonDown auf Image mit Umrechnung in Pixelkoordinaten
+    Point p = e.GetPosition(drawing);
+    p.X = p.X * imageWidth / drawing.ActualWidth;
+    p.Y = p.Y * imageHeigth / drawing.ActualHeight;
+
+    int x = (int)p.X;
+    int y = (int)p.Y;
+
+    Color old = getPixel(x, y);     // wir sind hier im GUI-Thread -> Variante OHNE "Threaded"
+    Color _new = Color;             // Farbe JETZT merken - der Benutzer kann sie während des Füllens ändern
+    if (!old.Equals(_new))          // gleiche Farbe -> nichts zu tun (und sonst Endlosschleife)
+    {
+        // NEU: eigener Thread, damit das Fenster während des Füllens bedienbar bleibt
+        Thread t = new Thread(() => FloodFill(x, y, old, _new));
+        t.IsBackground = true;      // Thread endet, wenn das Fenster geschlossen wird
+        t.Start();
+    }
+}
+
+// NEU: Floodfill mit 4 Nachbarn. Läuft im eigenen Thread -> nur die ...Threaded-Hilfsfunktionen verwenden!
+// Statt Rekursion ein eigener Stack: Rekursion würde bei großen Flächen mit StackOverflowException enden.
+private void FloodFill(int startX, int startY, Color oldColor, Color newColor)
+{
+    Stack<Point> stack = new Stack<Point>();
+    stack.Push(new Point(startX, startY));
+
+    while (stack.Count > 0)
+    {
+        Point p = stack.Pop();
+
+        // außerhalb des Bildes (gleiche Grenzen wie in den Hilfsfunktionen)
+        if (p.X <= 0 || p.X >= imageWidth || p.Y <= 0 || p.Y >= imageHeigth)
+            continue;
+
+        // Kontur, andere Fläche oder schon eingefärbt
+        if (getPixelThreaded(p.X, p.Y) != oldColor)
+            continue;
+
+        setPixelThreaded(newColor, p.X, p.Y);
+
+        // die vier Nachbarn merken
+        stack.Push(new Point(p.X + 1, p.Y));
+        stack.Push(new Point(p.X - 1, p.Y));
+        stack.Push(new Point(p.X, p.Y + 1));
+        stack.Push(new Point(p.X, p.Y - 1));
+    }
+}
+@@end
+<p>Das vollständige Projekt liegt in <code>loesungen/05_Floodfill/</code>. Für die Variante mit 8 Nachbarn kommen vier weitere <code>Push</code>-Zeilen für die Diagonalen dazu (<code>X ± 1</code>, <code>Y ± 1</code>).</p>
+</details>
+
+<details><summary>Variante: rekursiv, wie in der Animation der Angabe</summary>
+<p>Kürzer, braucht aber einen großen Thread-Stack. Der zweite Parameter von <code>new Thread</code> ist die Stackgröße in Bytes.</p>
+@@cs
+private void FloodFillRecursive(int x, int y, Color oldColor, Color newColor)
+{
+    if (x <= 0 || x >= imageWidth || y <= 0 || y >= imageHeigth)
+        return;
+    if (getPixelThreaded(x, y) != oldColor)
+        return;
+    setPixelThreaded(newColor, x, y);
+    FloodFillRecursive(x + 1, y, oldColor, newColor);
+    FloodFillRecursive(x - 1, y, oldColor, newColor);
+    FloodFillRecursive(x, y + 1, oldColor, newColor);
+    FloodFillRecursive(x, y - 1, oldColor, newColor);
+}
+
+// im Handler:
+Thread t = new Thread(() => FloodFillRecursive(x, y, old, _new), 256 * 1024 * 1024);   // 256 MB Stack
+@@end
+</details>
+<p><label class="check"><input type="checkbox" data-id="h5-selbsttest"> Selbsttest: Kann ich das in 15 Minuten ohne Nachschauen?</label></p>
+</section>

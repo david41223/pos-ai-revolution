@@ -1,0 +1,448 @@
+<section id="h6" data-nav="HÜ 6 · Image Rotator" data-group="Hausübungen nachbauen" data-min="8">
+<h2>HÜ 6 · Image Rotator</h2>
+<p><b>Angabe in Kurzform:</b> WPF. Alle Bilder eines Ordners bearbeiten (Ordner zuerst fix im Code, später mit <code>OpenFolderDialog</code>): horizontal/vertikal spiegeln, um 0°/90°/180°/270° drehen, JPEG-Qualität 30–100. Jedes Bild wird im <b>ThreadPool</b> bearbeitet (mit einem eigenen Datenobjekt), der Fortschritt in einer <code>ProgressBar</code> gezeigt, das Ergebnis in einem neuen Ordner gespeichert. Der Code zum Bearbeiten (<code>JpegBitmapEncoder</code>) ist vorgegeben.</p>
+<p><b>Module:</b> <a href="#m3">3 (Datenobjekt)</a>, <a href="#m4">4 (CheckBox, ComboBox, Slider, ProgressBar, Dialog)</a>, <a href="#m7">7 (Dispatcher)</a>, <a href="#m8">8 (ThreadPool)</a></p>
+
+<h3>Lösungsplan</h3>
+<ol>
+  <li><b>GUI</b> (ein <code>StackPanel</code> mit Zeilen): TextBox + Button „Ordner wählen…“, zwei <code>CheckBox</code>en, <code>ComboBox</code> mit vier Einträgen, <code>Slider</code> (30–100) mit Label für den Wert, Start-Button, <code>ProgressBar</code>, Status-Label.</li>
+  <li><b>Datenobjekt <code>ImageData</code>:</b> <code>LoadPath</code>, <code>SavePath</code>, <code>FlipHorizontal</code>, <code>FlipVertical</code>, <code>Rotation</code>, <code>Quality</code>.</li>
+  <li><b>Start-Handler (GUI-Thread):</b>
+    <ul>
+      <li>Ordner prüfen (<code>Directory.Exists</code>), Bilddateien sammeln (<code>Directory.GetFiles</code> + Endung prüfen).</li>
+      <li>Zielordner anlegen: <code>Directory.CreateDirectory(Path.Combine(folder, "converted"))</code>.</li>
+      <li><code>progressBar1.Maximum = files.Count; progressBar1.Value = 0;</code></li>
+      <li>Pro Datei: <b>neues</b> <code>ImageData</code> mit allen GUI-Werten füllen → <code>ThreadPool.QueueUserWorkItem(new WaitCallback(Worker), data);</code></li>
+    </ul>
+  </li>
+  <li><b><code>Worker(object a)</code>:</b> zurückwandeln, den Encoder-Code der Angabe mit den Werten aus <code>data</code> ausführen (in <code>try</code>/<code>catch</code>), danach per <code>BeginInvoke</code>: <code>progressBar1.Value++</code>; ist das Maximum erreicht → „Fertig“, Start-Button wieder aktiv.</li>
+</ol>
+
+<h3>Die nötigen Datei-Befehle (<code>using System.IO;</code>)</h3>
+@@cs
+string[] files = Directory.GetFiles(folder);              // alle Dateien eines Ordners (volle Pfade)
+bool exists = Directory.Exists(folder);
+Directory.CreateDirectory(saveFolder);                    // legt an; kein Fehler, wenn schon vorhanden
+
+string name = Path.GetFileName(file);                     // "bild.jpg"
+string extension = Path.GetExtension(file).ToLower();     // ".jpg"
+string target = Path.Combine(saveFolder, name);           // setzt Ordner und Datei richtig zusammen
+@@end
+
+<h3>Der vorgegebene Code zum Bearbeiten eines Bildes</h3>
+<p>Steht so in der Angabe (<code>using System.IO;</code> und <code>using System.Windows.Media.Imaging;</code>). Deine Aufgabe ist nur, die festen Werte durch die Werte aus dem Datenobjekt zu ersetzen.</p>
+@@cs
+JpegBitmapEncoder encoder = new JpegBitmapEncoder();
+encoder.FlipHorizontal = false;
+encoder.FlipVertical = false;
+encoder.QualityLevel = 30;                    // 1 bis 100
+encoder.Rotation = Rotation.Rotate90;         // Rotate0, Rotate90, Rotate180, Rotate270
+encoder.Frames.Add(BitmapFrame.Create(new Uri(loadpath, UriKind.Relative)));
+FileStream stream = new FileStream(savepath, FileMode.Create);
+encoder.Save(stream);
+stream.Close();
+@@end
+
+<div class="box fehler">
+<h4>Stolperfallen</h4>
+<ul>
+  <li><code>using System.IO;</code> fehlt in WPF-Projekten – <code>Directory</code>, <code>Path</code> und <code>FileStream</code> werden sonst nicht gefunden (<span class="err">CS0103</span>).</li>
+  <li>Die Angabe schreibt <code>new Uri(loadpath, UriKind.Relative)</code>. <code>Directory.GetFiles</code> liefert bei einem absoluten Ordner aber absolute Pfade → <code>UriKind.Absolute</code> verwenden.</li>
+  <li><code>cmbRotation.SelectedIndex</code> 0–3 passt genau auf <code>Rotation.Rotate0</code> … <code>Rotate270</code>: <code>(Rotation)cmbRotation.SelectedIndex</code>.</li>
+  <li><code>Slider.ValueChanged</code> feuert schon beim Laden des Fensters. Greift der Handler auf ein Label zu, das im XAML erst <i>nach</i> dem Slider steht → <span class="err">NullReferenceException</span>. Label im XAML vor den Slider setzen.</li>
+  <li>Eigene Fotos: vorher kopieren. Das Programm speichert zwar in einen neuen Ordner, aber sicher ist sicher (steht auch in der Angabe).</li>
+</ul>
+</div>
+
+<h3>Gerüst</h3>
+@@cs
+public class ImageData
+{
+    // TODO: Properties LoadPath, SavePath, FlipHorizontal, FlipVertical, Rotation, Quality
+}
+
+// in MainWindow:
+private void btnStart_Click(object sender, RoutedEventArgs e)
+{
+    // TODO 1: Ordner aus txtFolder prüfen
+    // TODO 2: Bilddateien in eine List<string> sammeln
+    // TODO 3: Zielordner anlegen
+    // TODO 4: ProgressBar vorbereiten, Start-Button sperren
+    // TODO 5: pro Datei ein ImageData füllen und an den ThreadPool geben
+}
+
+private void Worker(object a)
+{
+    // TODO 1: a in ImageData zurückwandeln
+    // TODO 2: Encoder-Code aus der Angabe mit den Werten aus data (try/catch)
+    // TODO 3: per Dispatcher: ProgressBar erhöhen; wenn Maximum erreicht -> fertig melden
+}
+@@end
+
+<details><summary>Musterlösung</summary>
+@@include cs loesungen/06_ImageRotator/ImageData.cs
+@@include xaml loesungen/06_ImageRotator/MainWindow.xaml
+@@include cs loesungen/06_ImageRotator/MainWindow.xaml.cs
+</details>
+<p><label class="check"><input type="checkbox" data-id="h6-selbsttest"> Selbsttest: Kann ich das in 35 Minuten ohne Nachschauen?</label></p>
+</section>
+
+<section id="h7" data-nav="HÜ 7 · Primzahlengenerator" data-group="Hausübungen nachbauen" data-min="8">
+<h2>HÜ 7 · Primzahlengenerator</h2>
+<p><b>Angabe in Kurzform:</b> WPF. Der Benutzer gibt ein, die wievielte Primzahl berechnet werden soll (z. B. die 465.). Die Berechnung läuft in einem Thread aus dem <b>ThreadPool</b>. Währenddessen dreht sich ein Bild (Warte-Animation per <code>Storyboard</code>). Ein Bild ist mitgeliefert, weitere lädt der Benutzer über eine URL (<code>WebClient.DownloadFile</code>); das Bild wird in einer <code>ComboBox</code> gewählt. Erweiterung: Ergebnisse in einer <code>ListBox</code>, mehrere Berechnungen gleichzeitig, Animation endet erst, wenn alle fertig sind.</p>
+<p><b>Module:</b> <a href="#m4">4 (ComboBox, ListBox, Image)</a>, <a href="#m7">7 (Dispatcher)</a>, <a href="#m8">8 (ThreadPool, „alle fertig“ zählen)</a></p>
+
+<h3>Die Animation (kommt nur hier vor)</h3>
+<p>Drei Teile: (1) das Bild bekommt eine <code>RotateTransform</code>, (2) ein <code>Storyboard</code> in den Ressourcen des Fensters ändert deren <code>Angle</code> von 0 auf 360, (3) im Code startet und stoppt man das Storyboard.</p>
+@@xaml
+<Window ...>
+    <Window.Resources>      <!-- direkt unter <Window>, VOR dem Grid -->
+        <Storyboard x:Key="loadingRotation">
+            <DoubleAnimation Storyboard.TargetName="rotate" Storyboard.TargetProperty="Angle"
+                             From="0" To="360" Duration="0:0:2.0" RepeatBehavior="Forever" />
+        </Storyboard>
+    </Window.Resources>
+    <Grid>
+        <Image Name="image1" Width="124" Height="124" Source="loading.png" RenderTransformOrigin="0.5, 0.5">
+            <Image.RenderTransform>
+                <RotateTransform x:Name="rotate" Angle="0" />     <!-- x:Name, nicht Name! -->
+            </Image.RenderTransform>
+        </Image>
+    </Grid>
+</Window>
+@@end
+@@cs
+using System.Windows.Media.Animation;
+
+Storyboard r = (Storyboard)FindResource("loadingRotation");
+r.Begin(this, true);      // starten (true = später stoppbar)
+// ...
+r.Stop(this);             // stoppen
+@@end
+
+<div class="box fehler">
+<h4>Stolperfallen</h4>
+<ul>
+  <li>Das XAML der Angabe schreibt <code>&lt;RotateTransform Name="rotate" …&gt;</code>. Das kompiliert im aktuellen .NET <b>nicht</b>: <span class="err">MC3072: The property 'Name' does not exist in XML namespace …</span> Es muss <code>x:Name="rotate"</code> heißen.</li>
+  <li>Bild bleibt leer – <code>loading.png</code> liegt nicht im Projekt oder der Buildvorgang ist nicht „Ressource“ (<a href="#m4">Modul 4</a>).</li>
+  <li><code>RenderTransformOrigin="0.5, 0.5"</code> vergessen → das Bild dreht sich um die linke obere Ecke statt um die Mitte.</li>
+  <li><code>WebClient</code> ist als veraltet markiert: Warnung <span class="err">SYSLIB0014</span>. Es ist nur eine Warnung, das Programm läuft. (<code>using System.Net;</code>)</li>
+  <li><code>DownloadFile</code> wirft eine Exception bei ungültiger URL oder fehlendem Internet → <code>try</code>/<code>catch</code> mit <code>MessageBox</code>.</li>
+  <li>Animation stoppt zu früh – bei mehreren Berechnungen mitzählen: <code>running++</code> beim Start, <code>running--</code> im Dispatcher-Block; erst bei 0 stoppen.</li>
+</ul>
+</div>
+
+<h3>Lösungsplan</h3>
+<ol>
+  <li><b>GUI:</b> Zeile „Die wievielte Primzahl?“ (TextBox + Button), Zeile „Bild-URL“ (TextBox + Button), <code>ComboBox</code> für die Bilder, <code>ListBox</code> für Ergebnisse, <code>Image</code> mit Animation (anfangs <code>Visibility="Hidden"</code>).</li>
+  <li><b>Berechnen-Handler:</b> <code>n</code> mit <code>TryParse</code>; wenn <code>running == 0</code>: Bild einblenden, Storyboard starten; <code>running++</code>; <code>ThreadPool.QueueUserWorkItem(new WaitCallback(Worker), n);</code></li>
+  <li><b><code>Worker</code>:</b> <code>int n = (int)a;</code> → <code>Prim(n)</code> → <code>BeginInvoke</code>: Zeile in die ListBox, <code>running--</code>, bei 0 Storyboard stoppen und Bild ausblenden.</li>
+  <li><b><code>Prim(n)</code>:</b> der Code aus HÜ 2, nur läuft die äußere Schleife, bis die Liste <code>n</code> Einträge hat: <code>while (prims.Count &lt; number)</code>; Ergebnis <code>prims[number - 1]</code>.</li>
+  <li><b>Bild laden:</b> Endung der URL prüfen (ist es ein Bild?), <code>new WebClient().DownloadFile(url, zielpfad)</code>, Dateiname in die ComboBox.</li>
+  <li><b><code>SelectionChanged</code> der ComboBox:</b> <code>image1.Source = new BitmapImage(new Uri(pfad));</code></li>
+</ol>
+
+<h3>Gerüst</h3>
+@@cs
+private int running = 0;
+
+private void btnCalculate_Click(object sender, RoutedEventArgs e)
+{
+    // TODO 1: n aus txtNumber lesen und prüfen
+    // TODO 2: wenn noch nichts läuft: Bild zeigen, Storyboard starten
+    // TODO 3: running erhöhen, Auftrag an den ThreadPool
+}
+
+private void Worker(object a)
+{
+    // TODO 1: n zurückwandeln, Prim(n) berechnen
+    // TODO 2: per Dispatcher: Ergebnis in listBox1, running verringern, bei 0 Animation stoppen
+}
+
+private static int Prim(int number)
+{
+    // TODO: Code aus HÜ 2 - Schleife läuft, bis prims.Count == number
+    return 0;
+}
+
+private void btnDownload_Click(object sender, RoutedEventArgs e)
+{
+    // TODO: try { Endung prüfen; WebClient.DownloadFile; Name in cmbImages } catch { MessageBox }
+}
+
+private void cmbImages_SelectionChanged(object sender, SelectionChangedEventArgs e)
+{
+    // TODO: image1.Source auf das gewählte Bild setzen
+}
+@@end
+
+<details><summary>Musterlösung</summary>
+<p>Heruntergeladene Bilder landen im Unterordner <code>images</code> neben der <code>.exe</code>. Der erste ComboBox-Eintrag „Standardbild“ ist das mitgelieferte <code>loading.png</code>. Der Download läuft der Einfachheit halber direkt im Handler – das Fenster reagiert in dieser Zeit kurz nicht.</p>
+@@include xaml loesungen/07_Primzahlengenerator/MainWindow.xaml
+@@include cs loesungen/07_Primzahlengenerator/MainWindow.xaml.cs
+</details>
+<p><label class="check"><input type="checkbox" data-id="h7-selbsttest"> Selbsttest: Kann ich das in 40 Minuten ohne Nachschauen?</label></p>
+</section>
+
+<section id="h8" data-nav="HÜ 8 · Kreuzung" data-group="Hausübungen nachbauen" data-min="12">
+<h2>HÜ 8 · Kreuzung</h2>
+<p><b>Angabe in Kurzform:</b> WPF mit den Klassen <code>Car</code> und <code>Crossroad</code>. Der Start-Button erzeugt x Autos (x aus der GUI). Jedes Auto ist ein eigener Thread (<code>drive</code>), hat eine fortlaufende <code>id</code> und eine zufällige <code>direction</code> (Nord, Süd, Ost, West). Anzeige in fünf ListBoxen (vier Richtungen + Kreuzung), über <code>ToString</code> und mit Farbe für den Status. Ein Auto erreicht die Kreuzung nach 1000–10000 ms; die Überfahrt (<code>cross</code> der Kreuzung) dauert 1000 ms. Die Art der Kreuzung wählt eine ComboBox:</p>
+<table>
+<tr><th>Klasse</th><th>Regel</th><th>Technik</th></tr>
+<tr><td><code>Crossroad</code></td><td>immer nur ein Auto</td><td><code>lock</code> um die ganze Überfahrt</td></tr>
+<tr><td><code>LargeCrossroad</code></td><td>mehrere Autos aus Nord/Süd <i>oder</i> mehrere aus Ost/West</td><td>zwei Zähler + <code>Wait</code>/<code>PulseAll</code></td></tr>
+<tr><td><code>AmpelCrossroad</code></td><td>Ampel-Thread: 3 s Nord/Süd, 2 s alle rot, 3 s Ost/West, 2 s alle rot</td><td>zwei <code>bool</code> + <code>Wait</code>/<code>PulseAll</code> („Signale“)</td></tr>
+<tr><td><code>SensorAmpelCrossroad</code></td><td>Nord/Süd hat Dauergrün (mind. 3 s); umgeschaltet wird nur, wenn ein Auto aus Ost/West wartet</td><td>zusätzlich Zähler der wartenden Ost/West-Autos</td></tr>
+</table>
+<p><b>Module:</b> <a href="#m3">3 (Vererbung)</a>, <a href="#m4">4 (ListBox, ComboBox, Grid)</a>, <a href="#m6">6 (lock, Wait/Pulse)</a>, <a href="#m7">7 (Dispatcher, Warte-Thread)</a>, <a href="#m9">9 (Bauplan)</a></p>
+
+<h3>Lösungsplan</h3>
+<ol>
+  <li><b>GUI:</b> oben TextBox (Anzahl), ComboBox (4 Arten), Start-Button, Label für die Ampel. Darunter ein 3×3-<code>Grid</code>: ListBoxen Nord oben, West links, Kreuzung in der Mitte, Ost rechts, Süd unten.</li>
+  <li><b><code>enum Direction { Nord, Sued, Ost, West }</code></b></li>
+  <li><b><code>Crossroad</code>:</b> <code>protected object lockObj</code>, <code>public virtual void cross(Car car)</code> mit <code>lock</code>, darin <code>car.Enter(); Thread.Sleep(1000); car.Leave();</code> Die drei Zeilen kommen in eine eigene Methode (<code>DriveOver</code>), weil alle Kreuzungen sie brauchen.</li>
+  <li><b><code>Car</code>:</b> im Konstruktor ID, zufällige Richtung und Fahrzeit festlegen, ein <code>ListBoxItem</code> erzeugen und in die ListBox seiner Richtung legen, Thread erzeugen. <code>drive()</code>: schlafen → Status „wartet“ (rot) → <code>crossroad.cross(this)</code>. <code>Enter()</code>/<code>Leave()</code> verschieben die Zeile zwischen den ListBoxen (per Dispatcher).</li>
+  <li><b>Start-Handler:</b> Kreuzung nach ComboBox erzeugen (<b>eine</b> für alle!) → Autos erzeugen → alle starten → Warte-Thread, der nach dem Ende aller Autos die Ampel stoppt und den Button freigibt.</li>
+  <li><b>Erst die kleine Kreuzung fertig machen und testen.</b> Dann nacheinander die abgeleiteten Klassen – jede überschreibt nur <code>cross</code>.</li>
+</ol>
+
+<div class="box fehler">
+<h4>Stolperfallen</h4>
+<ul>
+  <li><code>virtual</code> in <code>Crossroad</code> und <code>override</code> in den abgeleiteten Klassen vergessen → es läuft immer die kleine Kreuzung.</li>
+  <li>Große Kreuzung: Wer im <code>lock</code> fährt (<code>Sleep</code>), lässt wieder nur ein Auto durch. Ablauf: lock (warten + Zähler erhöhen) → <b>ohne lock</b> fahren → lock (Zähler verringern + <code>PulseAll</code>).</li>
+  <li><code>new ListBoxItem()</code> im Auto-Thread → <span class="err">InvalidOperationException</span>. GUI-Objekte im Konstruktor erzeugen – der läuft im Button-Handler, also im GUI-Thread.</li>
+  <li>Ampel-Thread läuft nach dem letzten Auto weiter → eigene <code>Stop()</code>-Methode (Flag + <code>Interrupt</code>).</li>
+  <li><code>Random</code>: Wird in einer Schleife für jedes Auto ein <code>new Random()</code> erzeugt, ist das im aktuellen .NET in Ordnung; ein gemeinsames <code>static</code>-Random ist nur sicher, wenn es ausschließlich im GUI-Thread benutzt wird (hier: im Konstruktor).</li>
+  <li>„Signale“ ist in der Angabe nicht erklärt. Gemeint ist: Die Ampel weckt die wartenden Autos. Die Lösung nimmt dafür <code>Monitor.Wait</code>/<code>PulseAll</code> – das einzige Signal-Werkzeug, das in den Angaben vorkommt (HÜ 4).</li>
+</ul>
+</div>
+
+<h3>Gerüst</h3>
+@@cs check=g8/Kreuzung.cs
+using System;
+using System.Threading;
+using System.Windows.Controls;
+using System.Windows.Media;
+
+namespace Kreuzung
+{
+    public enum Direction { Nord, Sued, Ost, West }
+
+    public class Car
+    {
+        private static Random rnd = new Random();
+
+        public int id;
+        public Direction direction;
+        public string status = "fährt zur Kreuzung";
+        public Thread thread;
+        // TODO: Felder driveTime, crossroad, lstDirection, lstCrossroad, item
+
+        public Car(int id, Crossroad crossroad, ListBox[] lstDirections, ListBox lstCrossroad)
+        {
+            // TODO: Werte merken, Richtung und Fahrzeit zufällig wählen
+            // TODO: ListBoxItem erzeugen und in die ListBox der eigenen Richtung legen
+            // TODO: Thread erzeugen (Hintergrund)
+        }
+
+        public bool IsNorthSouth
+        {
+            get { return direction == Direction.Nord || direction == Direction.Sued; }
+        }
+
+        public override string ToString()
+        {
+            return "Auto " + id + " aus " + direction + ": " + status;
+        }
+
+        public void drive()
+        {
+            // TODO: Fahrzeit schlafen, Status "wartet" (rot), crossroad.cross(this)
+        }
+
+        public void Enter()
+        {
+            // TODO: Status "quert" (grün); Zeile von der Richtungs-ListBox in die Kreuzungs-ListBox verschieben
+        }
+
+        public void Leave()
+        {
+            // TODO: Zeile aus der Kreuzungs-ListBox entfernen
+        }
+    }
+
+    public class Crossroad
+    {
+        protected object lockObj = new object();
+
+        public virtual void cross(Car car)
+        {
+            // TODO: immer nur ein Auto: lock, Enter, 1000 ms, Leave
+        }
+
+        public virtual void Stop()
+        {
+        }
+    }
+
+    public class LargeCrossroad : Crossroad
+    {
+        private int northSouthInside = 0;
+        private int eastWestInside = 0;
+
+        public override void cross(Car car)
+        {
+            // TODO 1: lock: warten, solange Autos der anderen Achse drin sind; eigenen Zähler erhöhen
+            // TODO 2: fahren (ohne lock)
+            // TODO 3: lock: eigenen Zähler verringern, alle wecken
+        }
+    }
+
+    public class AmpelCrossroad : Crossroad
+    {
+        protected bool greenNorthSouth = false;
+        protected bool greenEastWest = false;
+
+        // TODO: Ampel-Thread, der die zwei bool im lock umschaltet (3 s / 2 s / 3 s / 2 s) und PulseAll macht
+
+        public override void cross(Car car)
+        {
+            // TODO: lock: warten, solange die eigene Achse nicht grün hat; danach fahren (ohne lock)
+        }
+    }
+}
+@@end
+
+<details><summary>Musterlösung</summary>
+<p><code>SensorAmpelCrossroad</code> erbt in der Lösung von <code>AmpelCrossroad</code> (und damit auch von <code>Crossroad</code>), damit der Ampel-Code nicht doppelt geschrieben werden muss. Die Angabe sagt „erbt ebenfalls von Crossroad“ – das trifft auch so zu, nur eben über <code>AmpelCrossroad</code>. Für eine direkte Ableitung von <code>Crossroad</code> kopierst du <code>SetAmpel</code>, <code>IsGreen</code>, <code>Stop</code> und den Konstruktor in die Klasse. Die freiwillige Erweiterung der Angabe (weitere Kreuzungsarten, abbiegende Autos) ist nicht umgesetzt.</p>
+@@include cs loesungen/08_Kreuzung/Car.cs
+@@include cs loesungen/08_Kreuzung/Crossroad.cs
+@@include cs loesungen/08_Kreuzung/LargeCrossroad.cs
+@@include cs loesungen/08_Kreuzung/AmpelCrossroad.cs
+@@include cs loesungen/08_Kreuzung/SensorAmpelCrossroad.cs
+@@include xaml loesungen/08_Kreuzung/MainWindow.xaml
+@@include cs loesungen/08_Kreuzung/MainWindow.xaml.cs
+</details>
+<p><label class="check"><input type="checkbox" data-id="h8-selbsttest"> Selbsttest: Kann ich die kleine Kreuzung + eine Erweiterung in 60 Minuten ohne Nachschauen?</label></p>
+</section>
+
+<section id="h9" data-nav="HÜ 9 · Achterbahn" data-group="Hausübungen nachbauen" data-min="10">
+<h2>HÜ 9 · Achterbahn</h2>
+<p><b>Angabe in Kurzform:</b> WPF. n Passagiere und ein Wagen mit x Plätzen (x &lt; n), alle als Threads. Die Passagiere stellen sich immer wieder an, fahren mit und wandern danach durch den Park. Der Wagen fährt nur voll besetzt und wird nach t Fahrten abgeschaltet. Bedingungen: immer genau x Passagiere; niemand steigt während der Fahrt ein oder aus; niemand stellt sich an, während er mitfährt. Eine GUI zeigt den Zustand; neue Zeilen in der ListBox mit dem Code der Angabe.</p>
+<p><b>Module:</b> <a href="#m4">4 (ListBox)</a>, <a href="#m6">6 (Wait/PulseAll)</a>, <a href="#m7">7 (Dispatcher, Warte-Thread)</a>, <a href="#m9">9 (Bauplan)</a></p>
+
+<h3>Die Idee: ein Zustand steuert alles</h3>
+<p>Der Wagen ist Thread <b>und</b> Ressource. Er hat einen Zustand und einen Zähler, beide durch ein lock geschützt:</p>
+<table>
+<tr><th>Zustand</th><th>Wagen-Thread</th><th>Passagier-Thread</th></tr>
+<tr><td><code>Einsteigen</code></td><td>wartet, bis <code>onBoard == seats</code></td><td>wer ansteht und einen Platz sieht: <code>onBoard++</code></td></tr>
+<tr><td><code>Fahrt</code></td><td>schläft 2 s (ohne lock)</td><td>Mitfahrer warten auf „Aussteigen“, alle anderen auf „Einsteigen“</td></tr>
+<tr><td><code>Aussteigen</code></td><td>wartet, bis <code>onBoard == 0</code></td><td>Mitfahrer: <code>onBoard--</code> und zurück in den Park</td></tr>
+<tr><td><code>Abgeschaltet</code></td><td>fertig</td><td>wer ansteht, bekommt <code>false</code> zurück und geht heim</td></tr>
+</table>
+<p>Jede Zustandsänderung endet mit <code>PulseAll</code>. Damit sind alle vier Bedingungen der Angabe erfüllt – einsteigen geht nur im Zustand <code>Einsteigen</code>, aussteigen nur im Zustand <code>Aussteigen</code>, und weil <code>Ride()</code> erst nach dem Aussteigen zurückkehrt, kann sich ein Mitfahrer nicht anstellen.</p>
+
+<h3>Lösungsplan</h3>
+<ol>
+  <li><b>GUI:</b> drei TextBoxen (n, x, t), Start-Button, Status-Label, große ListBox als Protokoll (<code>DockPanel</code>).</li>
+  <li><b><code>Wagon</code>:</b> <code>seats</code>, <code>rides</code>, <code>onBoard</code>, <code>state</code>, <code>lockObj</code>, ListBox, Thread.
+    <ul>
+      <li><code>Run()</code> (Wagen-Thread): t-mal die Zustände Einsteigen → Fahrt → Aussteigen durchlaufen, am Ende Abgeschaltet.</li>
+      <li><code>bool Ride(name)</code> (von Passagieren aufgerufen): anstellen → einsteigen → auf das Aussteigen warten → aussteigen.</li>
+      <li><code>Log(text)</code>: neue ListBox-Zeile per Dispatcher.</li>
+    </ul>
+  </li>
+  <li><b><code>Passenger</code>:</b> Schleife: zufällig lange wandern → <code>if (!wagon.Ride(name)) break;</code></li>
+  <li><b>Start-Handler:</b> Eingaben prüfen (<code>x &lt; n</code>!), <b>einen</b> Wagen und n Passagiere erzeugen, alle starten, Warte-Thread gibt den Button am Ende frei.</li>
+</ol>
+
+<div class="box fehler">
+<h4>Stolperfallen</h4>
+<ul>
+  <li><code>x &gt;= n</code> nicht abgefangen → der Wagen wird nie voll, alles steht. Vorher prüfen.</li>
+  <li>Die Fahrt (<code>Sleep</code>) im lock → während der Fahrt kann sich niemand „anstellen“, und das Protokoll stockt. Fahren außerhalb des lock.</li>
+  <li><code>if</code> statt <code>while</code> beim Warten → ein Passagier steigt ein, obwohl ein anderer den letzten Platz schon hat.</li>
+  <li>Kein <code>PulseAll</code> beim Abschalten → wartende Passagiere hängen für immer, der Start-Button bleibt gesperrt.</li>
+  <li>Die Grafik der Angabe („Orientierungshilfe“) fehlt in den Unterlagen – das Layout der Lösung ist selbst gewählt.</li>
+</ul>
+</div>
+
+<h3>Gerüst</h3>
+@@cs check=g9/Achterbahn.cs
+using System;
+using System.Threading;
+using System.Windows.Controls;
+
+namespace Achterbahn
+{
+    public enum WagonState { Einsteigen, Fahrt, Aussteigen, Abgeschaltet }
+
+    public class Wagon
+    {
+        public Thread thread;
+
+        private int seats;
+        private int rides;
+        private int onBoard = 0;
+        private WagonState state = WagonState.Aussteigen;
+        private object lockObj = new object();
+        private ListBox listBox1;
+
+        public Wagon(int seats, int rides, ListBox listBox1)
+        {
+            // TODO: Werte merken, Thread mit Run erzeugen
+        }
+
+        private void Run()
+        {
+            // TODO: rides-mal:
+            //   lock: state = Einsteigen, PulseAll, warten bis onBoard == seats, state = Fahrt
+            //   Sleep(2000) ohne lock
+            //   lock: state = Aussteigen, PulseAll, warten bis onBoard == 0
+            // TODO: am Ende im lock: state = Abgeschaltet, PulseAll
+        }
+
+        public bool Ride(string name)
+        {
+            // TODO: alles in EINEM lock:
+            //   warten, solange nicht abgeschaltet UND (nicht Einsteigen ODER voll)
+            //   wenn abgeschaltet: return false
+            //   onBoard++, PulseAll
+            //   warten, solange state != Aussteigen
+            //   onBoard--, PulseAll
+            return true;
+        }
+
+        public void Log(string text)
+        {
+            // TODO: per Dispatcher: Zeile hinzufügen + die zwei Scroll-Zeilen der Angabe
+        }
+    }
+
+    public class Passenger
+    {
+        public Thread thread;
+        // TODO: Felder name, wagon, rnd
+
+        public Passenger(string name, Wagon wagon)
+        {
+            // TODO
+        }
+
+        private void Run()
+        {
+            // TODO: Endlosschleife: wandern (Sleep zufällig), anstellen; wenn Ride false liefert -> break
+        }
+    }
+}
+@@end
+
+<details><summary>Musterlösung</summary>
+@@include cs loesungen/09_Achterbahn/Wagon.cs
+@@include cs loesungen/09_Achterbahn/Passenger.cs
+@@include xaml loesungen/09_Achterbahn/MainWindow.xaml
+@@include cs loesungen/09_Achterbahn/MainWindow.xaml.cs
+</details>
+<p><label class="check"><input type="checkbox" data-id="h9-selbsttest"> Selbsttest: Kann ich das in 40 Minuten ohne Nachschauen?</label></p>
+</section>

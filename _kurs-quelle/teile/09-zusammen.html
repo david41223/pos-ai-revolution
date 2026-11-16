@@ -1,0 +1,213 @@
+<section id="m9" data-nav="9 · Alles zusammen" data-group="Module" data-min="15">
+<h2>9 · Alles zusammen: der Bauplan</h2>
+<p class="wozu"><b>Wozu?</b> Philosophen (3), Raucher (4), Kreuzung (8) und Achterbahn (9) haben alle denselben Aufbau. Wer den Bauplan kennt, muss in der PA nur noch die Bedingungen austauschen.</p>
+
+<h3>Der Bauplan</h3>
+<table>
+<tr><th>Baustein</th><th>Was er enthält</th><th>HÜ 3</th><th>HÜ 4</th><th>HÜ 8</th><th>HÜ 9</th></tr>
+<tr><td><b>Ressource</b><br>(gemeinsames Objekt)</td><td>Zustand + <code>lockObj</code> + Methoden mit <code>lock</code> / <code>Wait</code> / <code>PulseAll</code>. <b>Hier</b> steckt die ganze Synchronisation.</td><td><code>Fork</code></td><td><code>Table</code></td><td><code>Crossroad</code></td><td><code>Wagon</code></td></tr>
+<tr><td><b>Akteur</b><br>(ein Thread pro Objekt)</td><td>eigene Daten, Verweis auf die Ressource, sein Control, <code>Thread</code>, Thread-Methode mit Schleife. Ruft nur Methoden der Ressource auf – kein eigenes <code>lock</code>.</td><td><code>Philosopher</code></td><td><code>Smoker</code>, <code>Dealer</code></td><td><code>Car</code></td><td><code>Passenger</code></td></tr>
+<tr><td><b>MainWindow</b></td><td>Eingaben lesen → Ressource <b>einmal</b> erzeugen → Akteure erzeugen (Ressource + Control mitgeben) → alle starten. Stopp: Flag + <code>Interrupt</code>.</td><td colspan="4">Start-/Stopp-Handler</td></tr>
+</table>
+
+<h3>Reihenfolge beim Bauen</h3>
+<ol>
+  <li><b>GUI zuerst</b> (10 min): XAML mit allen Controls und Namen, leere Handler. Starten – läuft es?</li>
+  <li><b>Akteur-Klasse ohne Synchronisation</b>: Konstruktor, <code>Start()</code>, Thread-Methode mit <code>Sleep</code> und Statusanzeige über den Dispatcher. Starten – bewegt sich etwas im Fenster?</li>
+  <li><b>Ressource</b>: Zustand, <code>lockObj</code>, Methoden. Akteure rufen sie auf.</li>
+  <li><b>Stoppen</b>: Flag, <code>Interrupt</code>, <code>try</code>/<code>catch</code>, Buttons umschalten.</li>
+  <li><b>Feinschliff</b>: Eingaben prüfen, Farben, Extras der Angabe.</li>
+</ol>
+<p>Nach jedem Schritt starten. Ein Programm, das zu 70 % funktioniert, bringt mehr Punkte als eines, das zu 100 % geplant ist und nicht kompiliert.</p>
+
+<div class="task">
+<h4>Code-Übung: Parkhaus mit Fenster</h4>
+<p>Baue das Parkhaus aus <a href="#m6">Modul 6</a> als WPF-Programm nach dem Bauplan:</p>
+<ul>
+  <li>Eingaben: Anzahl Autos (Vorgabe 6), Anzahl Plätze (Vorgabe 2), Button „Start“.</li>
+  <li>Eine ListBox als Protokoll, ein Label „Freie Plätze: N“.</li>
+  <li>Jedes Auto (eigener Thread, Klasse <code>Car</code>) fährt 0,5–3 s herum, fährt ein (wartet, wenn voll), parkt 2 s, fährt aus – und endet dann.</li>
+  <li>Der Start-Button wird erst wieder aktiv, wenn alle Autos fertig sind.</li>
+</ul>
+<details><summary>Hinweis 1: Klassen</summary><p><b>Ressource</b> <code>Garage</code>: Felder <code>free</code>, <code>lockObj</code>, <code>ListBox</code>, <code>Label</code>; Methoden <code>Enter(name)</code>, <code>Leave(name)</code> und <code>Log(text)</code>. <b>Akteur</b> <code>Car</code>: <code>name</code>, <code>garage</code>, eigenes <code>Random</code>, <code>public Thread thread</code>, Methode <code>Drive()</code>.</p></details>
+<details><summary>Hinweis 2: Anzeige</summary><p><code>Log</code> macht ein <code>BeginInvoke</code> auf dem Dispatcher der ListBox. Die Zahl der freien Plätze kopierst du <b>vor</b> dem <code>BeginInvoke</code> in eine lokale Variable (du bist dort im lock, das Lambda läuft später).</p></details>
+<details><summary>Hinweis 3: Ende erkennen</summary><p>Im Start-Handler nach dem Starten aller Autos einen „waiter“-Thread starten: <code>Join</code> auf alle Auto-Threads, danach per <code>BeginInvoke</code> den Button freigeben.</p></details>
+<details><summary>Lösung</summary>
+@@xaml check=m9/MainWindow.xaml
+<Window x:Class="ParkhausWpf.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Parkhaus" Height="380" Width="420">
+    <DockPanel Margin="10">
+        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal">
+            <Label Content="Autos:"/>
+            <TextBox Name="txtCars" Width="40" Margin="3" Text="6"/>
+            <Label Content="Plätze:"/>
+            <TextBox Name="txtPlaces" Width="40" Margin="3" Text="2"/>
+            <Button Name="btnStart" Content="Start" Width="70" Margin="3" Click="btnStart_Click"/>
+        </StackPanel>
+        <Label Name="lblFree" DockPanel.Dock="Top" Content="Freie Plätze: -"/>
+        <ListBox Name="listBox1"/>
+    </DockPanel>
+</Window>
+@@end
+@@cs check=m9/Garage.cs
+using System;
+using System.Threading;
+using System.Windows.Controls;
+
+namespace ParkhausWpf
+{
+    // Ressource: hier steckt die ganze Synchronisation
+    public class Garage
+    {
+        private int free;
+        private object lockObj = new object();
+        private ListBox listBox1;
+        private Label lblFree;
+
+        public Garage(int places, ListBox listBox1, Label lblFree)
+        {
+            free = places;
+            this.listBox1 = listBox1;
+            this.lblFree = lblFree;
+        }
+
+        public void Enter(string name)
+        {
+            lock (lockObj)
+            {
+                while (free == 0)
+                {
+                    Monitor.Wait(lockObj);
+                }
+                free--;
+                Log(name + " fährt ein", free);
+            }
+        }
+
+        public void Leave(string name)
+        {
+            lock (lockObj)
+            {
+                free++;
+                Log(name + " fährt aus", free);
+                Monitor.PulseAll(lockObj);
+            }
+        }
+
+        // freeNow ist eine Kopie - das Lambda läuft erst später im GUI-Thread
+        private void Log(string text, int freeNow)
+        {
+            listBox1.Dispatcher.BeginInvoke(new Action(() =>
+            {
+                listBox1.Items.Add(text);
+                listBox1.Items.MoveCurrentToLast();
+                listBox1.ScrollIntoView(listBox1.Items.CurrentItem);
+                lblFree.Content = "Freie Plätze: " + freeNow;
+            }));
+        }
+    }
+}
+@@end
+@@cs check=m9/Car.cs
+using System;
+using System.Threading;
+
+namespace ParkhausWpf
+{
+    // Akteur: ein Thread pro Auto, kennt nur die Methoden der Ressource
+    public class Car
+    {
+        public Thread thread;
+
+        private string name;
+        private Garage garage;
+        private Random rnd = new Random();
+
+        public Car(string name, Garage garage)
+        {
+            this.name = name;
+            this.garage = garage;
+            thread = new Thread(Drive);
+            thread.IsBackground = true;
+        }
+
+        private void Drive()
+        {
+            Thread.Sleep(rnd.Next(500, 3000));   // herumfahren
+            garage.Enter(name);                  // blockiert, solange alles voll ist
+            Thread.Sleep(2000);                  // parken
+            garage.Leave(name);
+        }
+    }
+}
+@@end
+@@cs check=m9/MainWindow.xaml.cs
+using System;
+using System.Threading;
+using System.Windows;
+
+namespace ParkhausWpf
+{
+    public partial class MainWindow : Window
+    {
+        public MainWindow()
+        {
+            InitializeComponent();
+        }
+
+        private void btnStart_Click(object sender, RoutedEventArgs e)
+        {
+            int carCount, places;
+            if (!int.TryParse(txtCars.Text, out carCount) || !int.TryParse(txtPlaces.Text, out places) ||
+                carCount < 1 || places < 1)
+            {
+                MessageBox.Show("Bitte Zahlen ab 1 eingeben!");
+                return;
+            }
+
+            listBox1.Items.Clear();
+            lblFree.Content = "Freie Plätze: " + places;
+            btnStart.IsEnabled = false;
+
+            Garage garage = new Garage(places, listBox1, lblFree);    // EINE Ressource für alle
+            Car[] cars = new Car[carCount];
+            for (int i = 0; i < carCount; i++)
+            {
+                cars[i] = new Car("Auto " + (i + 1), garage);
+            }
+            foreach (Car car in cars)
+            {
+                car.thread.Start();
+            }
+
+            // auf das Ende aller Autos warten - in einem eigenen Thread, nicht im GUI-Thread
+            Thread waiter = new Thread(() =>
+            {
+                foreach (Car car in cars)
+                {
+                    car.thread.Join();
+                }
+                Dispatcher.BeginInvoke(new Action(() =>
+                {
+                    btnStart.IsEnabled = true;
+                }));
+            });
+            waiter.IsBackground = true;
+            waiter.Start();
+        }
+    }
+}
+@@end
+</details>
+</div>
+
+<div class="box merke">
+<h4>Merke</h4>
+<ul>
+  <li>Ressource = Zustand + lock + Wait/PulseAll. Akteur = Thread + Schleife + Aufrufe der Ressource. MainWindow = erzeugen, verbinden, starten.</li>
+  <li>GUI → Akteur ohne Sync → Ressource → Stoppen → Feinschliff. Nach jedem Schritt starten.</li>
+</ul>
+</div>
+</section>

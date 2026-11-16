@@ -1,0 +1,268 @@
+<section id="m2" data-nav="2 · C# im Schnelldurchlauf" data-group="Module" data-min="20">
+<h2>2 · C# im Schnelldurchlauf</h2>
+<p class="wozu"><b>Wozu?</b> Die Syntax, die in allen 9 Hausübungen vorkommt – und nur die. Wenn du Java, C oder C++ kennst: Das meiste sieht gleich aus, hier stehen die Unterschiede.</p>
+
+<h3>Grundgerüst eines Konsolenprogramms (HÜ 1, 2)</h3>
+@@cs check=m2a/Program.cs
+using System;                         // Console, Math, Random, ...
+using System.Collections.Generic;     // List<T>
+
+namespace Schnelldurchlauf            // = Projektname
+{
+    class Program
+    {
+        // Hier startet das Programm. static = gehört zur Klasse, es gibt kein Program-Objekt.
+        static void Main(string[] args)
+        {
+            Console.WriteLine("Hallo");
+        }
+    }
+}
+@@end
+
+<h3>Variablen, Umwandeln, Ausgabe</h3>
+@@cs
+int count = 3;
+double average = 2.5;
+bool running = true;
+string name = "Kant";
+
+// Zahl <-> Text
+string text = count.ToString();       // 3 -> "3"
+int a = int.Parse("42");              // "42" -> 42, aber Absturz bei "abc" oder ""
+int b;
+bool ok = int.TryParse("abc", out b); // stürzt nie ab: ok = false, b = 0
+int c = (int)average;                 // 2.5 -> 2 (Nachkommastellen weg). Ohne (int): Fehler CS0266
+
+// Text zusammenbauen
+Console.WriteLine("Auto " + count + " von " + name);         // mit +
+Console.WriteLine("ID: {0,3} Counter: {1,8}", count, a);     // Platzhalter {Nummer,Breite} wie in HÜ 1
+@@end
+<p><code>out</code> heißt: Die Methode schreibt ihr Ergebnis in diese Variable (so liefert <code>Prim(…, out maxPrim, out number, out tests)</code> in HÜ 2 drei Werte auf einmal). Beim Aufruf muss <code>out</code> wieder dabeistehen.</p>
+
+<h3>Arrays und Listen</h3>
+@@cs
+// Array: feste Länge
+int[] numbers = new int[5];                    // 5 Nullen
+string[] names = { "Platon", "Kant" };         // gleich mit Werten
+Thread[] threads = new Thread[3];              // 3 mal null (!) - die Objekte musst du noch mit new erzeugen
+int n = names.Length;                          // Länge: Length
+
+// List<T>: wächst mit
+List<int> prims = new List<int>();
+prims.Add(2);
+prims.Add(3);
+int first = prims[0];                          // Zugriff wie beim Array
+int howMany = prims.Count;                     // Länge: Count (nicht Length!)
+bool has3 = prims.Contains(3);
+prims.Clear();
+
+// Schleifen
+for (int i = 0; i < names.Length; i++) { Console.WriteLine(i + ": " + names[i]); }
+foreach (string s in names) { Console.WriteLine(s); }      // jedes Element, ohne Index
+@@end
+
+<h3><code>enum</code>, <code>switch</code>, <code>Random</code>, <code>Math</code></h3>
+@@cs check=m2b/Program.cs
+using System;
+
+namespace Schnelldurchlauf
+{
+    enum Direction { Nord, Sued, Ost, West }      // intern 0, 1, 2, 3
+
+    class Program
+    {
+        static void Main(string[] args)
+        {
+            Random rnd = new Random();
+            int time = rnd.Next(1000, 10001);             // 1000 bis 10000 (Obergrenze ist NICHT dabei)
+            int index = rnd.Next(4);                      // 0 bis 3
+
+            Direction d = (Direction)index;               // Zahl -> enum
+            int back = (int)d;                            // enum -> Zahl
+            Console.WriteLine(d);                         // gibt den Namen aus, z.B. "Ost"
+
+            switch (d)
+            {
+                case Direction.Nord:
+                case Direction.Sued:
+                    Console.WriteLine("Nord-Süd-Achse");
+                    break;                                // break ist Pflicht
+                default:
+                    Console.WriteLine("Ost-West-Achse");
+                    break;
+            }
+
+            int maxTeiler = (int)Math.Sqrt(time) + 1;     // Math.Sqrt liefert double -> (int)
+            Console.WriteLine(back + " " + maxTeiler);
+        }
+    }
+}
+@@end
+
+<h3>Zeit messen mit <code>Stopwatch</code> (HÜ 2)</h3>
+@@cs
+using System.Diagnostics;
+
+Stopwatch watch = new Stopwatch();
+watch.Start();                        // Restart() = auf 0 zurücksetzen und starten
+// ... die Arbeit, die gemessen werden soll ...
+watch.Stop();
+Console.WriteLine("Die Laufzeit betrug {0} Millisekunden", watch.ElapsedMilliseconds);
+@@end
+
+<h3>Exceptions: <code>try</code> / <code>catch</code> / <code>finally</code></h3>
+@@cs
+try
+{
+    int value = int.Parse(text);          // kann schiefgehen
+}
+catch (FormatException)                   // nur diese Art von Fehler abfangen
+{
+    Console.WriteLine("Keine Zahl!");
+}
+catch (Exception ex)                      // alle anderen Fehler
+{
+    Console.WriteLine(ex.Message);
+}
+finally
+{
+    // läuft IMMER - mit oder ohne Fehler (z.B. Gabel zurücklegen in HÜ 3)
+}
+@@end
+
+<h3>Methoden weitergeben: Delegates und Lambdas</h3>
+<p>Ein Thread, ein Button oder der Dispatcher bekommen <b>eine Methode als Parameter</b> („führ das später aus“). Dafür gibt es zwei Schreibweisen, beide kommen in den Angaben vor:</p>
+@@cs
+// 1) Name einer vorhandenen Methode (ohne Klammern!)
+Thread t1 = new Thread(Count);                        // kurz
+Thread t2 = new Thread(new ThreadStart(Count));       // ausführlich, bedeutet dasselbe
+
+// 2) Lambda = Methode ohne Namen, direkt an Ort und Stelle
+//    () => { ... }   bedeutet: "keine Parameter, mach das in den Klammern"
+Thread t3 = new Thread(() => { Console.WriteLine("Hallo aus dem Thread"); });
+Action action = new Action(() => { Console.WriteLine("später"); });   // Action = Methode ohne Parameter und Rückgabe
+@@end
+
+<h3><code>object</code> und Casts</h3>
+<p>Manche Methoden bekommen ihren Parameter als <code>object</code> (kann alles sein). Du musst ihn zurückwandeln:</p>
+@@cs
+private void Count(object o)
+{
+    int id = (int)o;                      // bei Zahlen: (int)
+}
+
+private void Worker(object a)
+{
+    ImageData data = a as ImageData;      // bei Klassen: "as" (ergibt null, wenn es nicht passt) - oder (ImageData)a
+}
+@@end
+
+<details><summary>Befehlszeilenargumente mit <code>args</code> (verlangen die Angaben von HÜ 1 und 2)</summary>
+<p><code>args</code> enthält, was hinter dem Programmnamen steht: <code>Programm.exe 4 1000</code> → <code>args[0] = "4"</code>, <code>args[1] = "1000"</code> (immer Strings). In Visual Studio setzt du sie unter Debuggen → Debugeigenschaften → Befehlszeilenargumente.</p>
+@@cs
+int threadCount = 3;                                  // Standardwert, falls nichts angegeben ist
+if (args.Length >= 1)                                 // immer zuerst die Länge prüfen!
+{
+    threadCount = int.Parse(args[0]);
+}
+@@end
+<p>Ohne die Prüfung: <span class="err">System.IndexOutOfRangeException: Index was outside the bounds of the array.</span></p>
+</details>
+
+<div class="box fehler">
+<h4>Häufige Fehler</h4>
+<ul>
+  <li><span class="err">System.FormatException: The input string '' was not in a correct format.</span> – <code>int.Parse</code> mit leerem Text oder Buchstaben. Bei Benutzereingaben immer <code>int.TryParse</code>.</li>
+  <li><span class="err">System.NullReferenceException: Object reference not set to an instance of an object.</span> – du verwendest ein Objekt, das noch <code>null</code> ist. Klassiker: <code>new Thread[3]</code> erzeugt nur drei leere Plätze, keine Threads.</li>
+  <li><span class="err">CS0120: An object reference is required for the non-static field, method, or property</span> – aus dem <code>static Main</code> rufst du eine nicht-statische Methode auf. Lösung: erst ein Objekt erzeugen (<code>Counter c = new Counter(); c.Run();</code>) oder die Methode <code>static</code> machen.</li>
+  <li><span class="err">CS0165: Use of unassigned local variable</span> – lokale Variablen haben keinen Startwert: <code>int x = 0;</code> schreiben.</li>
+  <li><span class="err">CS0029 / CS0266: Cannot implicitly convert type …</span> – Typen passen nicht: <code>(int)</code> davor, <code>.ToString()</code> oder <code>int.Parse</code>.</li>
+  <li><code>rnd.Next(1, 6)</code> liefert 1 bis <b>5</b>. Die Obergrenze ist nie dabei.</li>
+</ul>
+</div>
+
+<div class="task">
+<h4>Mini-Check 1: Was wird ausgegeben?</h4>
+@@cs
+List<int> list = new List<int>();
+list.Add(5);
+list.Add(7);
+int x;
+bool ok = int.TryParse("12a", out x);
+Console.WriteLine("{0} {1} {2}", list.Count, ok, x + list[1]);
+@@end
+<details><summary>Antwort</summary><p><code>2 False 7</code> – TryParse scheitert an „12a“, liefert <code>false</code> und setzt <code>x</code> auf 0; <code>0 + 7 = 7</code>.</p></details>
+</div>
+
+<div class="task">
+<h4>Mini-Check 2: Wo ist der Bug?</h4>
+@@cs
+int[] values = new int[3];
+for (int i = 0; i <= values.Length; i++)
+{
+    values[i] = i * 2;
+}
+@@end
+<details><summary>Antwort</summary><p><code>&lt;=</code> statt <code>&lt;</code>: Beim letzten Durchlauf ist <code>i = 3</code>, das Array hat aber nur die Indizes 0 bis 2 → <span class="err">IndexOutOfRangeException</span>.</p></details>
+</div>
+
+<div class="task">
+<h4>Mini-Check 3: Lückentext</h4>
+<p>Der Händler in HÜ 4 soll eine zufällige Zutat wählen. Ergänze die zwei Lücken:</p>
+@@cs
+enum Ingredient { Tabak, Papier, Streichhoelzer }
+// ...
+Random rnd = new Random();
+Ingredient i = ______ rnd.Next(___);
+@@end
+<details><summary>Antwort</summary><p><code>Ingredient i = (Ingredient)rnd.Next(3);</code> – <code>Next(3)</code> liefert 0, 1 oder 2, der Cast macht daraus den enum-Wert.</p></details>
+</div>
+
+<div class="task">
+<h4>Code-Übung: Zeit mit Varianz</h4>
+<p>Schreibe für HÜ 3/4 eine Methode <code>static int RandomTime(Random rnd, int average, int variance)</code>. Sie liefert eine zufällige Zeit zwischen <code>average - variance</code> und <code>average + variance</code> (beide Grenzen möglich), aber nie eine negative Zahl. Teste sie in <code>Main</code> mit einer Schleife: 10 Werte für 1000 ± 200 ausgeben.</p>
+<details><summary>Hinweis 1</summary><p>Der Bereich hat <code>2 * variance + 1</code> verschiedene Werte. <code>rnd.Next(k)</code> liefert 0 bis k−1.</p></details>
+<details><summary>Hinweis 2</summary><p><code>average - variance + rnd.Next(2 * variance + 1)</code>. Danach mit <code>if</code> prüfen, ob das Ergebnis kleiner als 0 ist.</p></details>
+<details><summary>Lösung</summary>
+@@cs check=m2c/Program.cs
+using System;
+
+namespace Schnelldurchlauf
+{
+    class Program
+    {
+        static int RandomTime(Random rnd, int average, int variance)
+        {
+            int time = average - variance + rnd.Next(2 * variance + 1);
+            if (time < 0)
+            {
+                time = 0;
+            }
+            return time;
+        }
+
+        static void Main(string[] args)
+        {
+            Random rnd = new Random();
+            for (int i = 0; i < 10; i++)
+            {
+                Console.WriteLine(RandomTime(rnd, 1000, 200));
+            }
+        }
+    }
+}
+@@end
+</details>
+</div>
+
+<div class="box merke">
+<h4>Merke</h4>
+<ul>
+  <li>Eingaben immer mit <code>int.TryParse(text, out zahl)</code> – liefert <code>bool</code>, stürzt nie ab.</li>
+  <li>Array: <code>Length</code>, feste Größe, Objekte einzeln mit <code>new</code> erzeugen. Liste: <code>Count</code>, <code>Add</code>.</li>
+  <li>Methode weitergeben: Name <b>ohne</b> Klammern oder Lambda <code>() =&gt; { … }</code>.</li>
+  <li><code>object</code>-Parameter zurückwandeln: <code>(int)o</code> bzw. <code>o as Klasse</code>.</li>
+</ul>
+</div>
+</section>

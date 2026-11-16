@@ -1,0 +1,309 @@
+<section id="m6" data-nav="6 · Synchronisation" data-group="Module" data-min="30">
+<h2>6 · Synchronisation: <code>lock</code>, <code>Wait</code>/<code>Pulse</code>, Deadlock</h2>
+<p class="wozu"><b>Wozu?</b> Sobald mehrere Threads dasselbe Objekt verändern: gemeinsamer Zähler (HÜ 1), Gabeln (3), Tisch (4), Kreuzung (8), Wagen (9). HÜ 4 verlangt ausdrücklich <code>Wait</code>/<code>Pulse</code> und eine Deadlock-Behandlung.</p>
+
+<h3>Race Condition: Warum <code>counter++</code> nicht sicher ist</h3>
+<p><code>counter++</code> sind drei Schritte: Wert lesen → 1 addieren → zurückschreiben. Lesen zwei Threads denselben Wert, schreiben beide dasselbe Ergebnis – eine Erhöhung geht verloren. Genau das zeigt HÜ 1: Zeilen mit „Modulo: 1“ (der Zähler wurde zwischen Prüfen und Ausgeben verändert) und ein zu kleines Endergebnis.</p>
+@@cs check=m6a/Program.cs
+using System;
+using System.Threading;
+
+namespace RaceDemo
+{
+    class Program
+    {
+        static int counter = 0;
+        static object lockObj = new object();     // der "Schlüssel": EIN Objekt für ALLE Threads
+
+        static void CountUnsafe()
+        {
+            for (int i = 0; i < 1000000; i++)
+            {
+                counter++;                        // Race Condition
+            }
+        }
+
+        static void CountSafe()
+        {
+            for (int i = 0; i < 1000000; i++)
+            {
+                lock (lockObj)                    // nur EIN Thread gleichzeitig in diesem Block,
+                {                                 // die anderen warten an der Klammer
+                    counter++;
+                }
+            }
+        }
+
+        static void Main(string[] args)
+        {
+            Thread a = new Thread(CountUnsafe);
+            Thread b = new Thread(CountUnsafe);
+            a.Start(); b.Start();
+            a.Join(); b.Join();
+            Console.WriteLine("ohne lock: " + counter);     // meist deutlich weniger als 2000000
+
+            counter = 0;
+            a = new Thread(CountSafe);
+            b = new Thread(CountSafe);
+            a.Start(); b.Start();
+            a.Join(); b.Join();
+            Console.WriteLine("mit lock:  " + counter);     // immer 2000000
+        }
+    }
+}
+@@end
+
+<h3>Regeln für <code>lock</code></h3>
+<ul>
+  <li><b>Was schützen?</b> Jede Variable, die von mehreren Threads benutzt und von mindestens einem verändert wird. Lokale Variablen und Dinge, die alle nur lesen, brauchen kein lock.</li>
+  <li><b>Welches Objekt?</b> Ein eigenes <code>private object lockObj = new object();</code> in der Klasse, die die Daten besitzt. Alle Threads müssen <b>dasselbe</b> Objekt verwenden – ein <code>new object()</code> innerhalb der Methode schützt gar nichts.</li>
+  <li><b>Zusammengehöriges in einen Block:</b> Prüfen <i>und</i> Ändern gehören in dasselbe <code>lock</code> (in HÜ 1 also <code>counter++</code> samt der <code>if</code>-Ausgabe).</li>
+  <li><b>So kurz wie möglich:</b> Wer im lock schläft, sperrt alle anderen aus. Das ist nur gewollt, wenn das lock selbst die Ressource darstellt (kleine Kreuzung in HÜ 8: <code>Sleep(1000)</code> im lock = „Kreuzung ist belegt“).</li>
+</ul>
+
+<h3>Warten auf eine Bedingung: <code>Monitor.Wait</code> / <code>Pulse</code></h3>
+<p><code>lock</code> allein reicht nicht, wenn ein Thread warten muss, <i>bis etwas zutrifft</i> (Gabel frei, Tisch leer, Wagen voll, Ampel grün). Dafür gibt es ein festes Muster:</p>
+@@cs
+lock (lockObj)
+{
+    while (!bedingung)                 // 1) solange es nicht passt ...
+    {
+        Monitor.Wait(lockObj);         //    ... lock FREIGEBEN und schlafen. Beim Aufwachen hat man das lock wieder.
+    }
+
+    // 2) jetzt stimmt die Bedingung, und wir haben das lock: Zustand ändern
+
+    Monitor.PulseAll(lockObj);         // 3) alle Wartenden wecken - sie prüfen ihre Bedingung neu
+}
+@@end
+<p>Beispiel: eine Gabel, die sich zwei Philosophen teilen (so ist <code>Fork</code> in der Lösung von HÜ 3 gebaut).</p>
+@@cs check=m6b/Program.cs
+using System;
+using System.Threading;
+
+namespace WaitPulseDemo
+{
+    public class Fork
+    {
+        private bool taken = false;
+        private object lockObj = new object();
+
+        public void Take()
+        {
+            lock (lockObj)
+            {
+                while (taken)                    // Gabel belegt -> warten
+                {
+                    Monitor.Wait(lockObj);
+                }
+                taken = true;                    // jetzt gehört sie mir
+            }
+        }
+
+        public void PutBack()
+        {
+            lock (lockObj)
+            {
+                taken = false;
+                Monitor.PulseAll(lockObj);       // Wartende wecken
+            }
+        }
+    }
+
+    class Program
+    {
+        static Fork fork = new Fork();           // EINE Gabel für beide
+
+        static void Eat(object name)
+        {
+            for (int i = 0; i < 3; i++)
+            {
+                fork.Take();                     // blockiert, solange der andere isst
+                Console.WriteLine(name + " isst");
+                Thread.Sleep(300);
+                Console.WriteLine(name + " legt die Gabel zurück");
+                fork.PutBack();
+                Thread.Sleep(50);
+            }
+        }
+
+        static void Main(string[] args)
+        {
+            Thread a = new Thread(new ParameterizedThreadStart(Eat));
+            Thread b = new Thread(new ParameterizedThreadStart(Eat));
+            a.Start("Platon");
+            b.Start("Kant");
+            a.Join();
+            b.Join();
+        }
+    }
+}
+@@end
+<ul>
+  <li><b>Warum <code>while</code> und nicht <code>if</code>?</b> Nach dem Aufwachen kann ein anderer Thread schneller gewesen sein. Die Bedingung muss noch einmal geprüft werden.</li>
+  <li><b><code>Pulse</code> oder <code>PulseAll</code>?</b> <code>Pulse</code> weckt <b>einen beliebigen</b> Wartenden, <code>PulseAll</code> alle. Warten Threads auf <i>verschiedene</i> Bedingungen (drei Raucher brauchen verschiedene Zutaten), kann <code>Pulse</code> den falschen wecken: Der legt sich wieder hin, und niemand weckt den richtigen → alle warten ewig. Mit <code>while</code> + <code>PulseAll</code> bist du immer auf der sicheren Seite.</li>
+  <li><code>Wait</code>, <code>Pulse</code> und <code>PulseAll</code> dürfen <b>nur innerhalb</b> von <code>lock</code> auf <b>dasselbe Objekt</b> aufgerufen werden.</li>
+</ul>
+
+<h3>Deadlock</h3>
+<p>Jeder hält etwas fest und wartet auf etwas, das ein anderer festhält – niemand kommt mehr weiter. Klassiker in HÜ 3: Alle fünf Philosophen nehmen gleichzeitig ihre linke Gabel und warten für immer auf die rechte.</p>
+<table>
+<tr><th>Möglichkeit (Begriffe aus HÜ 4)</th><th>Idee</th><th>Beispiel</th></tr>
+<tr><td><b>Verhindern</b></td><td>Alles Nötige in <b>einem Schritt</b> nehmen – nie etwas halten und auf den Rest warten</td><td>Raucher nimmt beide Zutaten in einem <code>lock</code> (Lösung HÜ 4)</td></tr>
+<tr><td><b>Vermeiden</b></td><td>Feste <b>Reihenfolge</b>: alle nehmen zuerst die Ressource mit der kleineren Nummer</td><td>Der letzte Philosoph nimmt zuerst die rechte Gabel (siehe unten)</td></tr>
+<tr><td><b>Erkennen und Beheben</b></td><td>Feststellen, dass alle warten, und einen zum Loslassen zwingen</td><td>Stopp-Button mit <code>Interrupt()</code> in HÜ 3</td></tr>
+</table>
+@@cs
+// Vermeiden bei den Philosophen: beim LETZTEN die Gabeln vertauschen (im MainWindow beim Erzeugen)
+if (i == 4)
+{
+    philosophers[i] = new Philosopher(names[i].Text, forks[0], forks[4], status[i]);   // "links" ist jetzt Gabel 0
+}
+else
+{
+    philosophers[i] = new Philosopher(names[i].Text, forks[i], forks[i + 1], status[i]);
+}
+@@end
+
+<div class="box fehler">
+<h4>Häufige Fehler</h4>
+<ul>
+  <li><span class="err">System.Threading.SynchronizationLockException: Object synchronization method was called from an unsynchronized block of code.</span> – <code>Monitor.Wait</code>/<code>Pulse</code> außerhalb von <code>lock</code>, oder mit einem anderen Objekt als im <code>lock(…)</code>.</li>
+  <li>Alle Threads warten ewig – das <code>Pulse</code>/<code>PulseAll</code> nach einer Zustandsänderung fehlt, oder <code>Pulse</code> hat den Falschen geweckt.</li>
+  <li><code>if (taken) Monitor.Wait(…)</code> statt <code>while</code> → zwei Threads haben plötzlich dieselbe Gabel.</li>
+  <li>Jeder Thread hat sein eigenes lock-Objekt (z. B. <code>lockObj</code> als Feld von <code>Car</code> statt von <code>Crossroad</code>) → es wird nichts geschützt. Das lock gehört in die <b>gemeinsame</b> Klasse.</li>
+  <li><code>Thread.Sleep</code> im lock, obwohl nur gezählt werden soll → alle anderen stehen still (große Kreuzung in HÜ 8: Fahren <b>außerhalb</b> des lock).</li>
+  <li><code>Random</code> ist nicht thread-sicher: entweder jedem Thread ein eigenes <code>new Random()</code> geben oder nur im GUI-Thread verwenden.</li>
+</ul>
+</div>
+
+<div class="task">
+<h4>Mini-Check 1: Welche Zugriffe brauchen ein <code>lock</code>?</h4>
+@@cs
+class Table
+{
+    private List<Ingredient> items = new List<Ingredient>();   // (a) wird von Händler und Rauchern verändert
+    private int maxItems = 2;                                   // (b) wird nie verändert
+}
+// in der Thread-Methode eines Rauchers:
+int cigarettes = 0;                                             // (c) lokale Variable
+@@end
+<details><summary>Antwort</summary><p>Nur (a): mehrere Threads, mindestens einer schreibt. (b) wird nur gelesen, (c) gehört einem einzigen Thread.</p></details>
+</div>
+
+<div class="task">
+<h4>Mini-Check 2: Wo ist der Deadlock?</h4>
+@@cs
+// Thread A                          // Thread B
+lock (fork1)                         lock (fork2)
+{                                    {
+    Thread.Sleep(40);                    Thread.Sleep(40);
+    lock (fork2) { /* essen */ }         lock (fork1) { /* essen */ }
+}                                    }
+@@end
+<details><summary>Antwort</summary><p>A hält <code>fork1</code> und will <code>fork2</code>, B hält <code>fork2</code> und will <code>fork1</code>. Lösung: beide nehmen die Gabeln in derselben Reihenfolge (erst <code>fork1</code>, dann <code>fork2</code>).</p></details>
+</div>
+
+<div class="task">
+<h4>Mini-Check 3: Wo ist der Bug?</h4>
+@@cs
+public void Put(Ingredient a, Ingredient b)
+{
+    while (items.Count > 0)
+    {
+        Monitor.Wait(lockObj);
+    }
+    lock (lockObj)
+    {
+        items.Add(a);
+        items.Add(b);
+    }
+}
+@@end
+<details><summary>Antwort</summary><p>Zwei Fehler: (1) <code>Monitor.Wait</code> steht außerhalb des <code>lock</code> → <span class="err">SynchronizationLockException</span>; die <code>while</code>-Schleife gehört in den lock-Block. (2) Nach dem Hinlegen fehlt <code>Monitor.PulseAll(lockObj);</code> – die Raucher erfahren nie, dass etwas auf dem Tisch liegt.</p></details>
+</div>
+
+<div class="task">
+<h4>Code-Übung: Parkhaus</h4>
+<p>Konsolenprogramm: Ein <code>Garage</code>-Objekt hat 2 freie Plätze. 5 Auto-Threads wollen parken: <code>Enter(name)</code> wartet, bis ein Platz frei ist, und belegt ihn; <code>Leave(name)</code> gibt ihn frei. Jedes Auto parkt 500 ms. Gib bei jedem Ein- und Ausfahren die Zahl der freien Plätze aus – sie darf nie negativ werden.</p>
+<details><summary>Hinweis 1</summary><p>Die <code>Garage</code> ist die gemeinsame Ressource: Feld <code>free = 2</code> und ein <code>lockObj</code>. Die Bedingung zum Warten in <code>Enter</code> ist <code>free == 0</code>.</p></details>
+<details><summary>Hinweis 2</summary><p><code>Enter</code>: <code>lock { while (free == 0) Monitor.Wait(lockObj); free--; }</code>. <code>Leave</code>: <code>lock { free++; Monitor.PulseAll(lockObj); }</code>. Das Parken (<code>Thread.Sleep(500)</code>) passiert <b>zwischen</b> den beiden Aufrufen, außerhalb des lock.</p></details>
+<details><summary>Lösung</summary>
+@@cs check=m6c/Program.cs
+using System;
+using System.Threading;
+
+namespace Parkhaus
+{
+    public class Garage
+    {
+        private int free = 2;
+        private object lockObj = new object();
+
+        public void Enter(string name)
+        {
+            lock (lockObj)
+            {
+                while (free == 0)
+                {
+                    Monitor.Wait(lockObj);
+                }
+                free--;
+                Console.WriteLine(name + " fährt ein, frei: " + free);
+            }
+        }
+
+        public void Leave(string name)
+        {
+            lock (lockObj)
+            {
+                free++;
+                Console.WriteLine(name + " fährt aus, frei: " + free);
+                Monitor.PulseAll(lockObj);
+            }
+        }
+    }
+
+    class Program
+    {
+        static Garage garage = new Garage();     // EIN Parkhaus für alle
+
+        static void Park(object name)
+        {
+            garage.Enter((string)name);
+            Thread.Sleep(500);                   // parken - außerhalb des lock
+            garage.Leave((string)name);
+        }
+
+        static void Main(string[] args)
+        {
+            Thread[] cars = new Thread[5];
+            for (int i = 0; i < cars.Length; i++)
+            {
+                cars[i] = new Thread(new ParameterizedThreadStart(Park));
+            }
+            for (int i = 0; i < cars.Length; i++)
+            {
+                cars[i].Start("Auto " + (i + 1));
+            }
+            foreach (Thread t in cars)
+            {
+                t.Join();
+            }
+        }
+    }
+}
+@@end
+</details>
+</div>
+
+<div class="box merke">
+<h4>Merke</h4>
+<ul>
+  <li>Gemeinsame, veränderte Daten → <code>lock (lockObj) { … }</code> mit <b>einem</b> Objekt für alle Threads.</li>
+  <li>Warten auf eine Bedingung: <code>lock { while (!ok) Monitor.Wait(lockObj); ändern; Monitor.PulseAll(lockObj); }</code></li>
+  <li>Immer <code>while</code>, im Zweifel <code>PulseAll</code>, alles innerhalb des <code>lock</code>.</li>
+  <li>Deadlock: alles auf einmal nehmen oder feste Reihenfolge einhalten.</li>
+</ul>
+</div>
+</section>

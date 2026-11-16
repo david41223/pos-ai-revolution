@@ -1,0 +1,329 @@
+<section id="m5" data-nav="5 · Threads starten &amp; stoppen" data-group="Module" data-min="25">
+<h2>5 · Threads starten &amp; stoppen</h2>
+<p class="wozu"><b>Wozu?</b> 7 von 9 Hausübungen erzeugen eigene Threads mit <code>new Thread(…)</code>: Zähler (1), Primzahlen (2), Philosophen (3), Raucher + Händler (4), Floodfill (5), Autos + Ampel (8), Passagiere + Wagen (9).</p>
+
+<h3>Ein Thread = eine Methode, die nebenher läuft</h3>
+@@cs check=m5a/Program.cs
+using System;
+using System.Threading;                       // Thread
+
+namespace ThreadDemo
+{
+    class Program
+    {
+        static void Count()                   // die Thread-Methode: void, keine Parameter
+        {
+            for (int i = 0; i < 5; i++)
+            {
+                Console.WriteLine("  Thread: " + i);
+                Thread.Sleep(100);            // 100 ms schlafen (der AKTUELLE Thread)
+            }
+        }
+
+        static void Main(string[] args)
+        {
+            Thread t = new Thread(Count);     // Methode OHNE Klammern übergeben. Läuft noch nicht!
+            t.Start();                        // jetzt läuft Count nebenher
+
+            for (int i = 0; i < 5; i++)
+            {
+                Console.WriteLine("Main: " + i);
+                Thread.Sleep(100);
+            }
+
+            t.Join();                         // warten, bis der Thread fertig ist
+            Console.WriteLine("Fertig");
+        }
+    }
+}
+@@end
+<p>Die Reihenfolge der Ausgaben ist bei jedem Start anders – das Betriebssystem entscheidet, wer wann drankommt. Nur „Fertig“ steht dank <code>Join</code> sicher am Ende.</p>
+
+<h3>Parameter an den Thread übergeben – drei Wege</h3>
+@@cs check=m5b/Program.cs
+using System;
+using System.Threading;
+
+namespace ThreadDemo
+{
+    // Weg 3: Objekt mit Feldern - der Standard in HÜ 2, 3, 4, 8, 9
+    class Worker
+    {
+        private int id;
+        private string name;
+        public Thread thread;
+
+        public Worker(int id, string name)
+        {
+            this.id = id;
+            this.name = name;
+            thread = new Thread(Run);                 // Run ist eine Methode DIESES Objekts ...
+        }
+
+        private void Run()
+        {
+            Console.WriteLine(name + " hat ID " + id);    // ... und sieht deshalb dessen Felder
+        }
+    }
+
+    class Program
+    {
+        // Weg 1: genau EIN Parameter vom Typ object (HÜ 1)
+        static void Count(object o)
+        {
+            int id = (int)o;
+            Console.WriteLine("Count mit ID " + id);
+        }
+
+        static void Fill(int x, int y, string color)
+        {
+            Console.WriteLine("Fill " + x + "/" + y + " " + color);
+        }
+
+        static void Main(string[] args)
+        {
+            // Weg 1: ParameterizedThreadStart - der Wert kommt bei Start(...) mit
+            Thread t1 = new Thread(new ParameterizedThreadStart(Count));
+            t1.Start(2);
+
+            // Weg 2: Lambda - beliebig viele Parameter, einfach die Methode normal aufrufen (HÜ 5)
+            int x = 10;
+            int y = 20;
+            Thread t2 = new Thread(() => Fill(x, y, "rot"));
+            t2.Start();
+
+            // Weg 3: Objekt
+            Worker w = new Worker(3, "Kant");
+            w.thread.Start();
+
+            t1.Join();
+            t2.Join();
+            w.thread.Join();
+        }
+    }
+}
+@@end
+<p><b>Faustregel:</b> Sobald ein Thread „jemand“ ist (Philosoph, Auto, Passagier), mach eine Klasse daraus (Weg 3): Daten als Felder, der Thread als Feld, die Thread-Methode als Methode.</p>
+
+<h3>Mehrere Threads: erst alle erzeugen, dann alle starten</h3>
+@@cs
+Thread[] threads = new Thread[threadCount];
+for (int i = 0; i < threadCount; i++)
+{
+    threads[i] = new Thread(new ParameterizedThreadStart(Count));    // nur erzeugen
+}
+for (int i = 0; i < threadCount; i++)
+{
+    threads[i].Start(i + 2);          // eigene Schleife nur zum Starten -> "möglichst gleichzeitig" (HÜ 1)
+}
+foreach (Thread t in threads)
+{
+    t.Join();                         // auf ALLE warten, erst dann Ergebnis ausgeben / Zeit stoppen (HÜ 2)
+}
+@@end
+
+<h3>Die vier Thread-Werkzeuge</h3>
+<table>
+<tr><th>Aufruf</th><th>Wirkung</th><th>Achtung</th></tr>
+<tr><td><code>t.Start()</code></td><td>Thread läuft los</td><td>Ein Thread kann nur <b>einmal</b> gestartet werden. Für einen Neustart: <code>new Thread(…)</code>.</td></tr>
+<tr><td><code>Thread.Sleep(ms)</code></td><td>Der Thread, der das aufruft, schläft</td><td>Nie im GUI-Thread (Fenster friert ein).</td></tr>
+<tr><td><code>t.Join()</code></td><td>Der Aufrufer wartet, bis <code>t</code> fertig ist</td><td>Nie im GUI-Thread – dafür einen eigenen Warte-Thread starten (<a href="#m7">Modul 7</a>).</td></tr>
+<tr><td><code>t.IsBackground = true</code></td><td>Thread wird beendet, sobald das Programm endet (Fenster zu)</td><td>Vor <code>Start()</code> setzen. Ohne das läuft das Programm unsichtbar weiter, bis der Thread von selbst fertig ist.</td></tr>
+</table>
+
+<h3>Threads stoppen: Flag + <code>Interrupt</code> (HÜ 3, 4, 8)</h3>
+<p><code>Thread.Abort()</code> gibt es im modernen .NET nicht mehr. Die Angabe von HÜ 3 schreibt den Ersatz vor: eine <code>bool</code>-Eigenschaft beendet die Schleife, <code>Interrupt()</code> weckt den Thread, falls er gerade schläft oder wartet.</p>
+@@cs check=m5c/Program.cs
+using System;
+using System.Threading;
+
+namespace ThreadDemo
+{
+    class Philosopher
+    {
+        public bool Running { get; set; }     // die Stopp-Eigenschaft
+        private string name;
+        private Thread thread;
+
+        public Philosopher(string name)
+        {
+            this.name = name;
+        }
+
+        public void Start()
+        {
+            Running = true;
+            thread = new Thread(Live);        // bei jedem Start ein NEUER Thread
+            thread.IsBackground = true;
+            thread.Start();
+        }
+
+        public void Stop()
+        {
+            Running = false;                  // 1) Schleife soll enden
+            thread.Interrupt();               // 2) falls er gerade schläft/wartet: aufwecken
+        }
+
+        private void Live()
+        {
+            try
+            {
+                while (Running)               // prüft das Flag bei jedem Durchlauf
+                {
+                    Console.WriteLine(name + " denkt");
+                    Thread.Sleep(1000);       // <- hier wirft Interrupt() eine ThreadInterruptedException
+                    Console.WriteLine(name + " isst");
+                    Thread.Sleep(200);
+                }
+            }
+            catch (ThreadInterruptedException)
+            {
+                // absichtlich leer: Wir wurden zum Stoppen geweckt
+            }
+            Console.WriteLine(name + " wurde gestoppt");
+        }
+    }
+
+    class Program
+    {
+        static void Main(string[] args)
+        {
+            Philosopher p = new Philosopher("Kant");
+            p.Start();
+            Thread.Sleep(2500);
+            p.Stop();
+            Thread.Sleep(200);                // kurz warten, damit die letzte Ausgabe noch erscheint
+        }
+    }
+}
+@@end
+<p><code>Interrupt()</code> wirkt nur, wenn der Thread blockiert ist (<code>Sleep</code>, <code>Monitor.Wait</code>, Warten auf ein <code>lock</code>, <code>Join</code>) – sonst beim nächsten Mal, wenn er blockiert. Deshalb braucht es <b>beides</b>: Flag und Interrupt. Das <code>try</code> steht <b>außen um die ganze Schleife</b>, damit die Exception die Schleife verlässt.</p>
+
+<div class="box fehler">
+<h4>Häufige Fehler</h4>
+<ul>
+  <li><span class="err">CS1503: Argument 1: cannot convert from 'void' to 'System.Threading.ThreadStart'</span> – <code>new Thread(Count())</code> mit Klammern ruft die Methode sofort auf. Richtig: <code>new Thread(Count)</code>.</li>
+  <li>Nichts passiert – <code>t.Start()</code> vergessen.</li>
+  <li><span class="err">System.Threading.ThreadStateException: Thread is running or terminated; it cannot restart.</span> – zweites <code>Start()</code> auf demselben Thread-Objekt (z. B. Start-Button zweimal gedrückt). Im Start jedes Mal <code>new Thread</code>.</li>
+  <li><span class="err">System.PlatformNotSupportedException: Thread abort is not supported on this platform.</span> – <code>thread.Abort()</code> verwendet. Stattdessen Flag + <code>Interrupt()</code>.</li>
+  <li><span class="err">System.Threading.ThreadInterruptedException: Thread was interrupted from a waiting state.</span> als Absturz – <code>Interrupt()</code> aufgerufen, aber im Thread fehlt das <code>try</code>/<code>catch</code>.</li>
+  <li>Fenster geschlossen, aber Visual Studio zeigt weiter „wird ausgeführt“ – <code>IsBackground = true</code> fehlt.</li>
+  <li>Lambda in einer Schleife: <code>for (int i …) new Thread(() =&gt; Work(i)).Start();</code> – das Lambda merkt sich die <b>Variable</b> <code>i</code>, nicht ihren Wert. Bis der Thread läuft, ist <code>i</code> schon weitergezählt. Abhilfe: in der Schleife <code>int id = i;</code> und im Lambda <code>id</code> verwenden.</li>
+</ul>
+</div>
+
+<div class="task">
+<h4>Mini-Check 1: Was wird ausgegeben?</h4>
+@@cs
+static void Print() { Console.Write("A"); }
+
+static void Main(string[] args)
+{
+    Thread t = new Thread(Print);
+    Console.Write("B");
+    t.Start();
+    t.Join();
+    Console.Write("C");
+}
+@@end
+<details><summary>Antwort</summary><p>Immer <code>BAC</code>. „B“ kommt vor dem Start, und <code>Join</code> wartet auf „A“, bevor „C“ geschrieben wird. Ohne <code>Join</code> wäre <code>BAC</code> oder <code>BCA</code> möglich.</p></details>
+</div>
+
+<div class="task">
+<h4>Mini-Check 2: Wo ist der Bug?</h4>
+@@cs
+private Thread thread = new Thread(Run);     // Feld, einmal erzeugt
+
+private void btnStart_Click(object sender, RoutedEventArgs e)
+{
+    thread.Start();
+}
+@@end
+<details><summary>Antwort</summary><p>Zwei Fehler: (1) Ein Feld-Initialisierer darf nicht auf die Methode <code>Run</code> desselben Objekts zugreifen (<span class="err">CS0236</span>). (2) Selbst wenn der Thread im Konstruktor erzeugt wird: Der zweite Klick auf Start wirft <span class="err">ThreadStateException</span>. Richtig: im Handler <code>thread = new Thread(Run); thread.IsBackground = true; thread.Start();</code></p></details>
+</div>
+
+<div class="task">
+<h4>Mini-Check 3: Warum stoppt dieser Thread erst nach bis zu 10 Sekunden?</h4>
+@@cs
+public void Stop() { Running = false; }
+
+private void Drive()
+{
+    while (Running)
+    {
+        Thread.Sleep(10000);
+        Console.WriteLine("angekommen");
+    }
+}
+@@end
+<details><summary>Antwort</summary><p>Das Flag wird erst nach dem <code>Sleep</code> wieder geprüft. Es fehlen <code>thread.Interrupt()</code> in <code>Stop</code> und ein <code>try</code>/<code>catch (ThreadInterruptedException)</code> um die Schleife.</p></details>
+</div>
+
+<div class="task">
+<h4>Code-Übung: Drei Arbeiter (Vorstufe zu HÜ 1)</h4>
+<p>Konsolenprogramm: Eine Klasse <code>Worker</code> bekommt im Konstruktor eine ID. Ihre Thread-Methode gibt fünfmal „Worker &lt;ID&gt;: Schritt &lt;n&gt;“ aus und schläft dazwischen 100 ms. <code>Main</code> erzeugt 3 Worker mit den IDs 2, 3, 4, startet dann alle, wartet auf alle und gibt „Alle fertig“ aus.</p>
+<details><summary>Hinweis 1</summary><p>Der Worker hat die Felder <code>id</code> und <code>public Thread thread</code>. Im Konstruktor: <code>thread = new Thread(Run);</code></p></details>
+<details><summary>Hinweis 2</summary><p><code>Main</code> braucht drei Schleifen über ein <code>Worker[]</code>: erzeugen (<code>new Worker(i + 2)</code>), starten (<code>w.thread.Start()</code>), warten (<code>w.thread.Join()</code>).</p></details>
+<details><summary>Lösung</summary>
+@@cs check=m5d/Program.cs
+using System;
+using System.Threading;
+
+namespace DreiArbeiter
+{
+    class Worker
+    {
+        private int id;
+        public Thread thread;
+
+        public Worker(int id)
+        {
+            this.id = id;
+            thread = new Thread(Run);
+        }
+
+        private void Run()
+        {
+            for (int n = 1; n <= 5; n++)
+            {
+                Console.WriteLine("Worker " + id + ": Schritt " + n);
+                Thread.Sleep(100);
+            }
+        }
+    }
+
+    class Program
+    {
+        static void Main(string[] args)
+        {
+            Worker[] workers = new Worker[3];
+            for (int i = 0; i < workers.Length; i++)
+            {
+                workers[i] = new Worker(i + 2);       // IDs 2, 3, 4
+            }
+            foreach (Worker w in workers)
+            {
+                w.thread.Start();
+            }
+            foreach (Worker w in workers)
+            {
+                w.thread.Join();
+            }
+            Console.WriteLine("Alle fertig");
+        }
+    }
+}
+@@end
+</details>
+</div>
+
+<div class="box merke">
+<h4>Merke</h4>
+<ul>
+  <li><code>Thread t = new Thread(Methode); t.IsBackground = true; t.Start();</code> – Methode ohne Klammern.</li>
+  <li>Parameter: <code>object</code> + <code>Start(wert)</code>, Lambda, oder (meistens) eine Klasse mit Feldern.</li>
+  <li>Stoppen: <code>Running = false; thread.Interrupt();</code> und im Thread <code>try { while (Running) { … } } catch (ThreadInterruptedException) { }</code>.</li>
+  <li><code>Sleep</code> und <code>Join</code> nie im GUI-Thread.</li>
+</ul>
+</div>
+</section>

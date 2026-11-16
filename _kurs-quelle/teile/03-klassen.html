@@ -1,0 +1,252 @@
+<section id="m3" data-nav="3 · Klassen &amp; OOP" data-group="Module" data-min="20">
+<h2>3 · Klassen &amp; OOP</h2>
+<p class="wozu"><b>Wozu?</b> Fast jede Angabe verlangt eigene Klassen: <code>Philosopher</code> und <code>Fork</code> (HÜ 3), <code>Car</code> und <code>Crossroad</code> mit drei abgeleiteten Klassen (HÜ 8), ein Datenobjekt (HÜ 6), dazu Tisch, Raucher, Wagen, Passagier (HÜ 4, 9).</p>
+
+<h3>Eine Klasse von oben nach unten</h3>
+@@cs check=m3a/Car.cs
+using System;
+
+namespace Kreuzung
+{
+    public class Car
+    {
+        // --- Felder: die Daten jedes einzelnen Objekts ---
+        public int id;                           // public: von außen sichtbar
+        private string status = "fährt";         // private: nur innerhalb der Klasse
+
+        // --- static: gibt es nur EINMAL für alle Autos zusammen ---
+        private static Random rnd = new Random();
+        public static int CrossTime = 1000;      // Zugriff von außen: Car.CrossTime
+
+        // --- Property: sieht von außen aus wie ein Feld ---
+        public bool Running { get; set; }        // "Auto-Property", wie in HÜ 3 verlangt
+
+        public bool IsWaiting                    // berechnete Property (nur lesen)
+        {
+            get { return status == "wartet"; }
+        }
+
+        // --- Konstruktor: heißt wie die Klasse, kein Rückgabetyp, läuft bei "new" ---
+        public Car(int id)
+        {
+            this.id = id;                        // this.id = Feld, id = Parameter
+        }
+
+        // --- Methode ---
+        public void Wait()
+        {
+            status = "wartet";
+        }
+
+        // --- ToString überschreiben: so wird das Objekt als Text dargestellt (HÜ 8) ---
+        public override string ToString()
+        {
+            return "Auto " + id + ": " + status;
+        }
+    }
+}
+@@end
+@@cs
+Car car = new Car(1);            // Objekt erzeugen -> Konstruktor läuft
+car.Wait();
+car.Running = true;
+Console.WriteLine(car);          // ruft automatisch ToString() auf: "Auto 1: wartet"
+Car.CrossTime = 500;             // static: über den KLASSENNAMEN, nicht über ein Objekt
+@@end
+
+<h3>Objekte teilen: eine Referenz, viele Besitzer</h3>
+<p>Variablen von Klassen-Typen enthalten nur einen <b>Verweis</b> auf das Objekt. Gibst du dasselbe Objekt an mehrere andere weiter, arbeiten alle mit <b>demselben</b>. Genau das brauchst du: „Achten Sie, dass alle Autos über dieselbe Kreuzung fahren“ (HÜ 8), zwei Philosophen teilen sich eine Gabel (HÜ 3).</p>
+@@cs
+Fork[] forks = new Fork[5];
+for (int i = 0; i < 5; i++)
+{
+    forks[i] = new Fork();                       // 5 Gabeln - jede genau EINMAL erzeugen
+}
+// Philosoph 0 und Philosoph 1 bekommen beide forks[1] -> dieselbe Gabel
+Philosopher p0 = new Philosopher("Platon", forks[0], forks[1]);
+Philosopher p1 = new Philosopher("Kant", forks[1], forks[2]);
+@@end
+
+<h3>Vererbung: <code>virtual</code> und <code>override</code> (HÜ 8)</h3>
+@@cs check=m3b/Program.cs
+using System;
+
+namespace Kreuzung
+{
+    public class Crossroad
+    {
+        protected int crossTime = 1000;          // protected: auch abgeleitete Klassen dürfen zugreifen
+
+        // virtual = "abgeleitete Klassen dürfen diese Methode ersetzen"
+        public virtual void cross(string car)
+        {
+            Console.WriteLine(car + " fährt allein über die kleine Kreuzung");
+        }
+    }
+
+    // ": Crossroad" = erbt alles von Crossroad
+    public class LargeCrossroad : Crossroad
+    {
+        // override = "das ist meine eigene Version"
+        public override void cross(string car)
+        {
+            Console.WriteLine(car + " fährt über die große Kreuzung (" + crossTime + " ms)");
+        }
+    }
+
+    public class AmpelCrossroad : Crossroad
+    {
+        private string label;
+
+        public AmpelCrossroad(string label)
+        {
+            this.label = label;
+        }
+
+        public override void cross(string car)
+        {
+            Console.WriteLine(car + " wartet auf Grün an der " + label);
+            base.cross(car);                     // base. = die Version der Basisklasse aufrufen
+        }
+    }
+
+    class Program
+    {
+        static void Main(string[] args)
+        {
+            // Variable vom Typ der BASISKLASSE - das Objekt darin entscheidet, welches cross läuft
+            Crossroad crossroad = new LargeCrossroad();
+            crossroad.cross("Auto 1");           // -> "... große Kreuzung"
+
+            crossroad = new AmpelCrossroad("Ampel");
+            crossroad.cross("Auto 2");           // -> "... wartet auf Grün" und danach die Basis-Version
+        }
+    }
+}
+@@end
+<p>Der Nutzen: Ein Auto kennt nur <code>Crossroad</code> und ruft <code>crossroad.cross(this)</code> auf. Welche Kreuzung dahintersteckt, entscheidet die <code>ComboBox</code> – am Code des Autos ändert sich nichts.</p>
+<p>Hat die Basisklasse einen Konstruktor mit Parametern, muss die abgeleitete Klasse ihn weiterreichen: <code>public SensorAmpelCrossroad(Label lbl) : base(lbl) { }</code>.</p>
+
+<div class="box fehler">
+<h4>Häufige Fehler</h4>
+<ul>
+  <li><span class="err">CS0051: Inconsistent accessibility: parameter type 'Fork' is less accessible than method 'Philosopher.Philosopher(Fork)'</span> – eine Klasse ist <code>internal</code> (Vorgabe von Visual Studio) oder ohne Angabe, wird aber in einer <code>public</code>-Methode verwendet. Überall <code>public class</code> schreiben.</li>
+  <li><span class="err">CS0506: cannot override inherited member '…' because it is not marked virtual, abstract, or override</span> – in der Basisklasse fehlt <code>virtual</code>.</li>
+  <li><span class="err">CS0114 / CS0108</span> (Warnung „hides inherited member“) – in der abgeleiteten Klasse fehlt <code>override</code>. Dann läuft über eine <code>Crossroad</code>-Variable weiter die alte Methode!</li>
+  <li><span class="err">CS7036: There is no argument given that corresponds to the required parameter</span> – beim <code>new</code> fehlen Konstruktor-Parameter, oder in der abgeleiteten Klasse fehlt <code>: base(…)</code>.</li>
+  <li><span class="err">CS0246: The type or namespace name 'TextBox' could not be found</span> – in einer eigenen Klassendatei fehlen die <code>using</code>-Zeilen (<code>System.Windows.Controls</code>, <code>System.Windows.Media</code>). <kbd>Strg+.</kbd> hilft.</li>
+  <li>In der Schleife jedes Mal <code>new Crossroad()</code> → jedes Auto hat seine eigene Kreuzung, nichts wird synchronisiert. Gemeinsame Objekte <b>einmal</b> vor der Schleife erzeugen.</li>
+</ul>
+</div>
+
+<div class="task">
+<h4>Mini-Check 1: Was wird ausgegeben?</h4>
+@@cs
+class Smoker
+{
+    public static int Count = 0;
+    public int Number;
+    public Smoker() { Count++; Number = Count; }
+}
+// ...
+Smoker a = new Smoker();
+Smoker b = new Smoker();
+Smoker c = b;
+c.Number = 10;
+Console.WriteLine(a.Number + " " + b.Number + " " + Smoker.Count);
+@@end
+<details><summary>Antwort</summary><p><code>1 10 2</code> – <code>c = b</code> erzeugt kein neues Objekt (kein <code>new</code>), <code>c</code> und <code>b</code> zeigen auf denselben Raucher. <code>Count</code> ist static und zählt beide Konstruktor-Aufrufe.</p></details>
+</div>
+
+<div class="task">
+<h4>Mini-Check 2: Wo ist der Bug?</h4>
+@@cs
+public class Crossroad
+{
+    public void cross(Car car) { /* ein Auto */ }
+}
+public class LargeCrossroad : Crossroad
+{
+    public void cross(Car car) { /* mehrere Autos */ }
+}
+// ...
+Crossroad crossroad = new LargeCrossroad();
+crossroad.cross(car);       // es fährt trotzdem immer nur EIN Auto!
+@@end
+<details><summary>Antwort</summary><p><code>virtual</code> und <code>override</code> fehlen. Ohne sie zählt der Typ der <b>Variable</b> (<code>Crossroad</code>), also läuft die Basis-Methode. Mit <code>public virtual void cross</code> oben und <code>public override void cross</code> unten zählt der Typ des <b>Objekts</b>.</p></details>
+</div>
+
+<div class="task">
+<h4>Code-Übung: Datenobjekt und Fork</h4>
+<p>a) Schreibe die Klasse <code>ImageData</code> für HÜ 6 mit Auto-Properties: <code>LoadPath</code>, <code>SavePath</code> (string), <code>FlipHorizontal</code> (bool), <code>Quality</code> (int).<br>
+b) Schreibe eine Klasse <code>Fork</code> mit einem privaten Feld <code>taken</code>, den Methoden <code>Take()</code> und <code>PutBack()</code> (setzen das Feld) und einer Property <code>IsTaken</code> (nur lesen). Noch ohne Threads.<br>
+c) Erzeuge in <code>Main</code> ein Array mit 5 Gabeln, nimm Gabel 2 und gib für alle aus, ob sie belegt sind.</p>
+<details><summary>Hinweis 1</summary><p>Auto-Property: <code>public string LoadPath { get; set; }</code>. Nur lesen: <code>public bool IsTaken { get { return taken; } }</code>.</p></details>
+<details><summary>Hinweis 2</summary><p><code>new Fork[5]</code> erzeugt nur fünf leere Plätze. In einer Schleife <code>forks[i] = new Fork();</code>, sonst gibt es eine <code>NullReferenceException</code>.</p></details>
+<details><summary>Lösung</summary>
+@@cs check=m3c/Program.cs
+using System;
+
+namespace Uebung
+{
+    public class ImageData
+    {
+        public string LoadPath { get; set; }
+        public string SavePath { get; set; }
+        public bool FlipHorizontal { get; set; }
+        public int Quality { get; set; }
+    }
+
+    public class Fork
+    {
+        private bool taken = false;
+
+        public bool IsTaken
+        {
+            get { return taken; }
+        }
+
+        public void Take()
+        {
+            taken = true;
+        }
+
+        public void PutBack()
+        {
+            taken = false;
+        }
+    }
+
+    class Program
+    {
+        static void Main(string[] args)
+        {
+            Fork[] forks = new Fork[5];
+            for (int i = 0; i < forks.Length; i++)
+            {
+                forks[i] = new Fork();
+            }
+
+            forks[2].Take();
+
+            for (int i = 0; i < forks.Length; i++)
+            {
+                Console.WriteLine("Gabel " + i + " belegt: " + forks[i].IsTaken);
+            }
+        }
+    }
+}
+@@end
+</details>
+</div>
+
+<div class="box merke">
+<h4>Merke</h4>
+<ul>
+  <li>Klasse = Felder + Konstruktor + Methoden. Immer <code>public class</code>, eine Klasse pro Datei.</li>
+  <li><code>static</code> = einmal für alle Objekte, Zugriff über den Klassennamen.</li>
+  <li>Gemeinsame Ressource (Tisch, Kreuzung, Wagen, Gabel) <b>einmal</b> mit <code>new</code> erzeugen und an alle weitergeben.</li>
+  <li>Vererbung: <code>class B : A</code>, Basis <code>virtual</code>, abgeleitet <code>override</code>, Konstruktor weiterreichen mit <code>: base(…)</code>.</li>
+</ul>
+</div>
+</section>

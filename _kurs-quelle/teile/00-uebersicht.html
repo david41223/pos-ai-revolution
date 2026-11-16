@@ -1,0 +1,83 @@
+<section id="start" data-nav="Übersicht &amp; Konzept-Matrix" data-group="Start" data-min="5">
+<h1>C#/WPF/Threading-Crashkurs</h1>
+<h2>Übersicht &amp; Konzept-Matrix</h2>
+<p>Ziel: Nach diesem Kurs (gesamt <b id="total-time">ca. 4–5 h</b>) kannst du jede der 9 Hausübungen ohne Hilfe schreiben. Es kommt nur vor, was in den Hausübungen gebraucht wird.</p>
+
+<h3>So arbeitest du mit dem Kurs</h3>
+<ol>
+  <li><b>Module 1–9 der Reihe nach</b> (links in der Leiste). Jedes Modul: kurze Erklärung → Code → häufige Fehler → Übungen → Merke-Box.</li>
+  <li><b>Code selbst tippen</b>, nicht nur lesen. Lösungen und Hinweise sind zugeklappt – erst probieren, dann aufklappen.</li>
+  <li><b>Hausübungen nachbauen</b>: Plan lesen, Gerüst ausfüllen, mit der Musterlösung vergleichen.</li>
+  <li>Häkchen setzen – der Balken links zeigt deinen Fortschritt (wird im Browser gespeichert).</li>
+</ol>
+
+<div class="box tipp">
+<h4>Die fertigen Lösungen liegen im Ordner <code>loesungen/</code></h4>
+<ul>
+  <li><code>loesungen/Loesungen.sln</code> in Visual Studio öffnen → enthält 8 Projekte. Im Projektmappen-Explorer: Rechtsklick auf ein Projekt → <b>„Als Startprojekt festlegen“</b> → <kbd>F5</kbd>.</li>
+  <li>Floodfill ist die Vorlage des Lehrers im alten Projektformat und hat eine eigene Mappe: <code>loesungen/05_Floodfill/Floodfill.sln</code>.</li>
+  <li>Alle Programme starten direkt mit <kbd>F5</kbd>. Die zwei Konsolenprogramme haben <b>feste Werte oben in <code>Main</code></b> statt Befehlszeilenargumenten – zum Ausprobieren dort ändern.</li>
+  <li>Die Projekte sind für <b>.NET 10</b> angelegt. Kommt beim Erstellen <span class="err">NETSDK1045</span> („… does not support targeting .NET 10.0“), öffne die <code>.csproj</code>-Datei (Doppelklick aufs Projekt) und ändere <code>net10.0</code> auf deine Version, z. B. <code>net8.0</code>.</li>
+</ul>
+</div>
+
+<div class="box merke">
+<h4>Was an den Lösungen geprüft ist – und was nicht</h4>
+<ul>
+  <li><b>Geprüft:</b> Alle 9 Lösungen kompilieren ohne Fehler und Warnungen. Die zwei Konsolenprogramme wurden ausgeführt (Primzahl-Anzahlen stimmen mit der Tabelle der Angabe). Die Thread-Logik von Philosophen, Raucher, Kreuzung (alle 4 Arten) und Achterbahn wurde mit einem automatischen Test ohne Fenster geprüft (<code>loesungen/_logiktest</code>).</li>
+  <li><b>Nicht geprüft:</b> Die Fenster selbst wurden nie gestartet (der Kurs entstand unter Linux, WPF läuft nur unter Windows). Aussehen der GUI, Floodfill, Image Rotator und Primzahlengenerator musst du in Visual Studio selbst ausprobieren.</li>
+</ul>
+</div>
+
+<h3>Die 9 Hausübungen</h3>
+<div class="scroll">
+<table>
+<tr><th>Nr.</th><th>Hausübung</th><th>Art</th><th>Kern</th></tr>
+<tr><td>1</td><td><a href="#h1">Multithreaded Counter</a></td><td>Konsole</td><td>Threads starten, Race Condition sehen, <code>lock</code></td></tr>
+<tr><td>2</td><td><a href="#h2">Primzahlberechnung</a></td><td>Konsole</td><td>Arbeit auf Threads aufteilen, <code>Join</code>, Zeit messen</td></tr>
+<tr><td>3</td><td><a href="#h3">Die speisenden Philosophen</a></td><td>WPF</td><td>Klassen + Threads + GUI-Status, Stoppen mit Flag und <code>Interrupt</code></td></tr>
+<tr><td>4</td><td><a href="#h4">Drei Raucher</a></td><td>WPF</td><td><code>Monitor.Wait</code> / <code>Pulse</code>, <code>enum</code>, Deadlock</td></tr>
+<tr><td>5</td><td><a href="#h5">Floodfill</a></td><td>WPF (Vorlage)</td><td>Thread aus einem Maus-Handler starten</td></tr>
+<tr><td>6</td><td><a href="#h6">Image Rotator</a></td><td>WPF</td><td><code>ThreadPool</code>, Datenobjekt, <code>ProgressBar</code>, Dateien</td></tr>
+<tr><td>7</td><td><a href="#h7">Primzahlengenerator</a></td><td>WPF</td><td><code>ThreadPool</code>, Animation (<code>Storyboard</code>), <code>ComboBox</code>, <code>ListBox</code></td></tr>
+<tr><td>8</td><td><a href="#h8">Kreuzung</a></td><td>WPF</td><td>Vererbung (<code>virtual</code>/<code>override</code>), viele Threads, eine Ressource</td></tr>
+<tr><td>9</td><td><a href="#h9">Achterbahn</a></td><td>WPF</td><td>Ablauf mit Zuständen über <code>Wait</code>/<code>PulseAll</code></td></tr>
+</table>
+</div>
+
+<h3>Konzept-Matrix: Wofür lerne ich was?</h3>
+<p>● = wird in dieser Hausübung gebraucht. Je mehr Punkte, desto ausführlicher das Modul.</p>
+<div class="scroll">
+<table class="matrix">
+<tr><th>Konzept</th><th title="Counter">1</th><th title="Primzahlberechnung">2</th><th title="Philosophen">3</th><th title="Raucher">4</th><th title="Floodfill">5</th><th title="Image Rotator">6</th><th title="Primzahlengenerator">7</th><th title="Kreuzung">8</th><th title="Achterbahn">9</th><th>Σ</th><th>Modul</th></tr>
+@@row Arrays, <code>List&lt;T&gt;</code>, Schleifen | 1 2 3 4 5 6 7 8 9 | <a href="#m2">2</a>
+@@row Eigene Klassen (Felder, Konstruktor, Methoden) | 1 2 3 4 6 8 9 | <a href="#m3">3</a>
+@@row <code>new Thread(…)</code>, <code>Start</code> | 1 2 3 4 5 8 9 | <a href="#m5">5</a>
+@@row WPF: XAML, Layout, <code>Button</code> + <code>Click</code> | 3 4 5 6 7 8 9 | <a href="#m4">4</a>
+@@row GUI aus Thread ändern (<code>Dispatcher</code>) | 3 4 5 6 7 8 9 | <a href="#m7">7</a>
+@@row <code>TextBox</code> / <code>Label</code>, Eingabe prüfen (<code>TryParse</code>) | 3 4 6 7 8 9 | <a href="#m4">4</a>
+@@row <code>try</code>/<code>catch</code> (Exceptions) | 3 4 6 7 8 | <a href="#m2">2</a>
+@@row <code>static</code> | 2 3 4 5 8 | <a href="#m3">3</a>
+@@row Race Condition, <code>lock</code> | 1 3 4 8 9 | <a href="#m6">6</a>
+@@row <code>IsBackground</code> | 3 4 5 8 9 | <a href="#m5">5</a>
+@@row <code>Monitor.Wait</code> / <code>Pulse</code> / <code>PulseAll</code> | 3 4 8 9 | <a href="#m6">6</a>
+@@row <code>Thread.Sleep</code>, <code>Random</code> | 3 4 8 9 | <a href="#m5">5</a>
+@@row <code>Join</code> | 1 2 8 9 | <a href="#m5">5</a>
+@@row Properties <code>{ get; set; }</code> | 3 4 5 6 | <a href="#m3">3</a>
+@@row <code>enum</code> | 4 8 9 | <a href="#m2">2</a>
+@@row Stopp-Flag + <code>Thread.Interrupt()</code> | 3 4 8 | <a href="#m5">5</a>
+@@row <code>ListBox</code> | 7 8 9 | <a href="#m4">4</a>
+@@row <code>ComboBox</code> | 6 7 8 | <a href="#m4">4</a>
+@@row Konsole: <code>Console.WriteLine</code>, <code>Main</code> | 1 2 | <a href="#m2">2</a>
+@@row <code>ThreadPool.QueueUserWorkItem</code> | 6 7 | <a href="#m8">8</a>
+@@row Deadlock | 3 4 | <a href="#m6">6</a>
+@@row Dateien: <code>Directory</code>, <code>Path</code> | 6 7 | <a href="#h6">HÜ 6</a>
+@@row <code>Image</code> | 5 7 | <a href="#m4">4</a>
+@@row Vererbung: <code>virtual</code> / <code>override</code> | 8 | <a href="#m3">3</a>
+@@row <code>Stopwatch</code>, <code>out</code>-Parameter | 2 | <a href="#m2">2</a>
+@@row <code>ProgressBar</code>, <code>CheckBox</code>, <code>Slider</code>, <code>OpenFolderDialog</code> | 6 | <a href="#m4">4</a>
+@@row <code>Storyboard</code>-Animation, <code>WebClient</code> | 7 | <a href="#h7">HÜ 7</a>
+</table>
+</div>
+<p>Befehlszeilenargumente (<code>args</code>) verlangen die Angaben 1 und 2. Die Lösungen verwenden stattdessen feste Werte; wie es mit <code>args</code> geht, steht kurz in <a href="#m2">Modul 2</a>.</p>
+</section>

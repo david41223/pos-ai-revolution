@@ -1,0 +1,129 @@
+<section id="m1" data-nav="1 · Visual Studio" data-group="Module" data-min="15">
+<h2>1 · Start: Visual Studio</h2>
+<p class="wozu"><b>Wozu?</b> Jede Hausübung beginnt mit einem neuen Projekt: Konsole (HÜ 1, 2) oder WPF (HÜ 3–9). Wer hier das falsche Template erwischt, verliert in der PA sofort Zeit.</p>
+
+<h3>Projekt anlegen</h3>
+<table>
+<tr><th>Ich brauche …</th><th>Template (Sprache: C#)</th><th>Nicht verwechseln mit</th></tr>
+<tr><td>Fenster mit Buttons (HÜ 3–9)</td><td><b>WPF-Anwendung</b> (engl. <i>WPF Application</i>)</td><td>„WPF-App (.NET Framework)“, „WPF-Klassenbibliothek“, „Windows Forms-App“, alles mit „Visual Basic“</td></tr>
+<tr><td>Textausgabe (HÜ 1, 2)</td><td><b>Konsolen-App</b> (engl. <i>Console App</i>)</td><td>„Konsolen-App (.NET Framework)“</td></tr>
+</table>
+<ol>
+  <li>„Neues Projekt erstellen“ → im Suchfeld <code>wpf</code> bzw. <code>konsole</code> tippen → Template wählen → Weiter.</li>
+  <li>Projektname ohne Leerzeichen und Umlaute (er wird zum <code>namespace</code>), Speicherort merken.</li>
+  <li>Framework: die neueste angebotene .NET-Version lassen.</li>
+  <li>Nur bei der Konsolen-App: Häkchen bei <b>„Keine Anweisungen der obersten Ebene verwenden“</b> (<i>Do not use top-level statements</i>) setzen. Dann bekommst du <code>class Program</code> mit <code>static void Main(string[] args)</code> wie in den Angaben. Vergessen? Einfach den ganzen Inhalt von <code>Program.cs</code> durch das Grundgerüst aus <a href="#m2">Modul 2</a> ersetzen.</li>
+</ol>
+
+<h3>Was liegt im Projekt?</h3>
+<table>
+<tr><th>Datei</th><th>Inhalt</th></tr>
+<tr><td><code>MainWindow.xaml</code></td><td>Aussehen des Fensters (XAML): Layout und Controls</td></tr>
+<tr><td><code>MainWindow.xaml.cs</code></td><td>„Code-Behind“: die C#-Klasse <code>MainWindow</code> mit deinen Event-Handlern. Aufklappen mit dem Pfeil neben <code>MainWindow.xaml</code>.</td></tr>
+<tr><td><code>App.xaml</code></td><td>Startpunkt: <code>StartupUri="MainWindow.xaml"</code> sagt, welches Fenster zuerst aufgeht. Nicht anfassen.</td></tr>
+<tr><td><code>Program.cs</code></td><td>Nur Konsole: enthält <code>Main</code></td></tr>
+<tr><td>Projektdatei (<code>.csproj</code>)</td><td>Einstellungen. Öffnen mit Doppelklick auf den Projektnamen.</td></tr>
+</table>
+
+<div class="box tipp">
+<h4>Zwei Dinge, die im neuen Projekt anders aussehen als in den Angaben</h4>
+<ul>
+  <li><b><code>namespace MeinProjekt;</code></b> (mit Strichpunkt, ohne Klammern) ist dasselbe wie <code>namespace MeinProjekt { … }</code>. Beides funktioniert.</li>
+  <li><b>Grüne Wellenlinien mit CS86xx</b> (z. B. <span class="err">CS8618: Non-nullable field 'thread' must contain a non-null value when exiting constructor</span>) sind nur <i>Warnungen</i> der Null-Prüfung. Das Programm läuft trotzdem. Loswerden: in der <code>.csproj</code> <code>&lt;Nullable&gt;enable&lt;/Nullable&gt;</code> auf <code>disable</code> ändern (so sind die Lösungen eingestellt).</li>
+</ul>
+</div>
+
+<h3>Die Handgriffe, die du ständig brauchst</h3>
+<table>
+<tr><th>Aufgabe</th><th>So geht's</th></tr>
+<tr><td>Starten / Stoppen</td><td><kbd>F5</kbd> starten (mit Debugger), <kbd>Umschalt+F5</kbd> stoppen, <kbd>Strg+F5</kbd> ohne Debugger</td></tr>
+<tr><td>Neue Klasse</td><td>Rechtsklick aufs Projekt → Hinzufügen → Klasse… (<kbd>Umschalt+Alt+C</kbd>). Eine Klasse pro Datei.<br>Visual Studio schreibt <code>internal class</code> – ändere es auf <code>public class</code> (sonst Fehler <span class="err">CS0051 „Inconsistent accessibility“</span>, sobald eine public-Methode die Klasse verwendet).</td></tr>
+<tr><td>Event-Handler erzeugen</td><td>Im Designer <b>Doppelklick auf den Button</b> – oder im XAML <code>Click="</code> tippen und <kbd>Tab</kbd> („Neuer Ereignishandler“). VS legt die Methode im Code-Behind an.</td></tr>
+<tr><td>Fehlendes <code>using</code></td><td>Cursor auf das rot unterstrichene Wort → <kbd>Strg+.</kbd> → „using … hinzufügen“</td></tr>
+<tr><td>Code einrücken</td><td><kbd>Strg+K</kbd>, dann <kbd>Strg+D</kbd></td></tr>
+<tr><td>Schnell tippen</td><td><code>cw</code> + 2× <kbd>Tab</kbd> = <code>Console.WriteLine();</code> · ebenso <code>for</code>, <code>foreach</code>, <code>prop</code>, <code>ctor</code>, <code>try</code></td></tr>
+<tr><td>Fehler lesen</td><td>Fenster „Fehlerliste“ (Ansicht → Fehlerliste). Doppelklick springt zur Zeile. Immer den <b>ersten</b> Fehler zuerst beheben.</td></tr>
+<tr><td>Befehlszeilenargumente</td><td>Debuggen → „&lt;Projekt&gt;-Debugeigenschaften“ → Feld „Befehlszeilenargumente“ (z. B. <code>4 1000</code>)</td></tr>
+</table>
+
+<h3>Debuggen</h3>
+<ul>
+  <li><kbd>F9</kbd> Haltepunkt in der aktuellen Zeile, <kbd>F5</kbd> weiterlaufen, <kbd>F10</kbd> eine Zeile weiter, <kbd>F11</kbd> in die Methode hinein.</li>
+  <li>Im angehaltenen Programm: Maus über eine Variable = aktueller Wert.</li>
+  <li><b>Für Threads:</b> Programm hängt? → Pause-Knopf („Alle unterbrechen“) → Debuggen → Fenster → <b>Threads</b>. Doppelklick auf einen Thread zeigt, in welcher Zeile er gerade wartet. So findest du Deadlocks.</li>
+  <li><code>System.Diagnostics.Debug.WriteLine("…")</code> schreibt ins Fenster „Ausgabe“ – praktisch bei WPF, wo es keine Konsole gibt.</li>
+</ul>
+
+<div class="box fehler">
+<h4>Häufige Fehler</h4>
+<ul>
+  <li><span class="err">CS0103: The name 'txtCount' does not exist in the current context</span> – das Control heißt im XAML anders (<code>Name="…"</code> fehlt oder Tippfehler).</li>
+  <li><span class="err">CS1061: 'MainWindow' does not contain a definition for 'btnStart_Click'</span> – im XAML steht <code>Click="btnStart_Click"</code>, aber die Methode wurde im Code gelöscht oder umbenannt. Beides muss zusammenpassen.</li>
+  <li><span class="err">MSB3027: Could not copy "…exe" … The file is locked by …</span> – das Programm vom letzten Start läuft noch (meist ein Thread, der nie endet). <kbd>Umschalt+F5</kbd> oder im Task-Manager beenden; Ursache beheben mit <code>IsBackground = true</code> (<a href="#m5">Modul 5</a>).</li>
+  <li>Floodfill-Vorlage: Beim Öffnen fragt Visual Studio vermutlich, ob das Projekt auf eine neuere .NET-Framework-Version umgestellt werden soll (die Vorlage ist für 4.0) – mit OK bestätigen.</li>
+</ul>
+</div>
+
+<div class="task">
+<h4>Mini-Check 1</h4>
+<p>Du hast ein WPF-Projekt angelegt, aber <code>OpenFolderDialog</code> und <code>ThreadPool</code>-Beispiele aus dem Kurs geben seltsame Fehler, und in der Projektmappe gibt es einen Ordner „Properties“ mit <code>AssemblyInfo.cs</code>. Was ist passiert?</p>
+<details><summary>Antwort</summary><p>Du hast „WPF-App (.NET Framework)“ gewählt. Neu anlegen mit <b>WPF-Anwendung</b> (ohne „.NET Framework“ im Namen).</p></details>
+</div>
+
+<div class="task">
+<h4>Mini-Check 2</h4>
+<p>Du klickst im Designer doppelt auf einen Button mit <code>Name="btnStart"</code>. Was passiert in welchen zwei Dateien?</p>
+<details><summary>Antwort</summary><p>Im XAML wird beim Button <code>Click="btnStart_Click"</code> ergänzt, in <code>MainWindow.xaml.cs</code> entsteht die leere Methode <code>private void btnStart_Click(object sender, RoutedEventArgs e) { }</code>.</p></details>
+</div>
+
+<div class="task">
+<h4>Code-Übung: Erstes Fenster</h4>
+<p>Lege ein WPF-Projekt <code>HalloWpf</code> an. Das Fenster hat einen Button „Klick mich“ und darunter ein Label. Bei jedem Klick zeigt das Label, wie oft schon geklickt wurde. Setze einen Haltepunkt in den Handler und sieh dir den Zähler mit der Maus an.</p>
+<details><summary>Hinweis 1</summary><p>Zwei Controls untereinander: Ersetze das <code>&lt;Grid&gt;</code> durch ein <code>&lt;StackPanel&gt;</code>. Gib dem Label einen Namen (<code>Name="lblCount"</code>), sonst kommst du im Code nicht daran.</p></details>
+<details><summary>Hinweis 2</summary><p>Der Zähler muss ein <b>Feld der Klasse</b> sein (<code>private int count = 0;</code> oberhalb des Konstruktors), keine lokale Variable im Handler – die wäre bei jedem Klick wieder 0. Ein Label zeigt seinen Text über <code>Content</code>.</p></details>
+<details><summary>Lösung</summary>
+@@xaml check=m1/MainWindow.xaml
+<Window x:Class="HalloWpf.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Hallo WPF" Height="200" Width="300">
+    <StackPanel Margin="10">
+        <Button Name="btnClick" Content="Klick mich" Click="btnClick_Click"/>
+        <Label Name="lblCount" Content="Noch nie geklickt"/>
+    </StackPanel>
+</Window>
+@@end
+@@cs check=m1/MainWindow.xaml.cs
+using System.Windows;
+
+namespace HalloWpf
+{
+    public partial class MainWindow : Window
+    {
+        private int count = 0;      // Feld: behält den Wert zwischen den Klicks
+
+        public MainWindow()
+        {
+            InitializeComponent();  // baut das Fenster aus dem XAML - nie löschen!
+        }
+
+        private void btnClick_Click(object sender, RoutedEventArgs e)
+        {
+            count++;
+            lblCount.Content = count + " mal geklickt";
+        }
+    }
+}
+@@end
+</details>
+</div>
+
+<div class="box merke">
+<h4>Merke</h4>
+<ul>
+  <li>Template: <b>WPF-Anwendung</b> bzw. <b>Konsolen-App</b> – nie die Variante mit „(.NET Framework)“.</li>
+  <li>XAML und Code-Behind gehören zusammen: <code>Name="…"</code> im XAML = Variable im Code, <code>Click="…"</code> im XAML = Methode im Code.</li>
+  <li>Hängt das Programm: „Alle unterbrechen“ und das Fenster <b>Threads</b> ansehen.</li>
+</ul>
+</div>
+</section>

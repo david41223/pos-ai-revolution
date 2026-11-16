@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Testet die Thread-Logik der Lösungen ohne Fenster. Start: dotnet run  (nicht Teil von Loesungen.sln) -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="../03_Philosophen/Fork.cs;../03_Philosophen/Philosopher.cs" />
+    <Compile Include="../04_DreiRaucher/Table.cs;../04_DreiRaucher/Smoker.cs;../04_DreiRaucher/Dealer.cs" />
+    <Compile Include="../08_Kreuzung/Car.cs;../08_Kreuzung/*Crossroad.cs" />
+    <Compile Include="../09_Achterbahn/Wagon.cs;../09_Achterbahn/Passenger.cs" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,217 @@
+<section id="m8" data-nav="8 · ThreadPool" data-group="Module" data-min="10">
+<h2>8 · ThreadPool</h2>
+<p class="wozu"><b>Wozu?</b> HÜ 6 (jedes Bild ein Auftrag) und HÜ 7 (Primzahl im Hintergrund berechnen) verlangen ausdrücklich den ThreadPool.</p>
+
+<h3>Idee und Muster</h3>
+<p>Statt selbst Threads zu erzeugen, gibst du dem ThreadPool <b>Aufträge</b>. Er hält eine passende Zahl fertiger Threads bereit und arbeitet die Aufträge damit ab. Das Muster der Angabe:</p>
+@@cs
+// Auftrag abgeben: Methode + EIN Datenobjekt
+ThreadPool.QueueUserWorkItem(new WaitCallback(Worker), data);
+
+// die Methode: genau ein Parameter vom Typ object
+private void Worker(object a)
+{
+    ImageData data = a as ImageData;     // zurückwandeln (bei Zahlen: int n = (int)a;)
+    // ... arbeiten ...
+}
+@@end
+<table>
+<tr><th></th><th>eigener <code>Thread</code></th><th><code>ThreadPool</code></th></tr>
+<tr><td>Starten</td><td><code>new Thread(M); t.Start();</code></td><td><code>ThreadPool.QueueUserWorkItem(new WaitCallback(M), daten);</code></td></tr>
+<tr><td>Parameter</td><td>object, Lambda oder Felder</td><td>ein <code>object</code> → für mehrere Werte eine eigene Klasse („Datenobjekt“)</td></tr>
+<tr><td>Thread-Objekt für <code>Join</code>/<code>Interrupt</code></td><td>ja</td><td>nein – „fertig“ musst du selbst mitzählen</td></tr>
+<tr><td>Hintergrund-Thread</td><td>nur mit <code>IsBackground = true</code></td><td>immer</td></tr>
+<tr><td>Geeignet für</td><td>langlebige „Akteure“ (Philosoph, Auto)</td><td>viele kurze, unabhängige Aufträge (Bild, Berechnung)</td></tr>
+</table>
+
+<h3>Woher weiß ich, wann alle Aufträge fertig sind?</h3>
+<p>Jeder Worker meldet sein Ende über den Dispatcher. Der Zähler wird nur im GUI-Thread verändert und braucht deshalb kein lock (<a href="#m7">Modul 7</a>, Punkt 4).</p>
+@@xaml check=m8a/MainWindow.xaml
+<Window x:Class="PoolDemo.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="ThreadPool-Demo" Height="300" Width="360">
+    <DockPanel Margin="10">
+        <Button Name="btnStart" DockPanel.Dock="Top" Content="10 Aufträge starten" Click="btnStart_Click"/>
+        <ProgressBar Name="progressBar1" DockPanel.Dock="Top" Height="22" Margin="0,8,0,8"/>
+        <ListBox Name="listBox1"/>
+    </DockPanel>
+</Window>
+@@end
+@@cs check=m8a/MainWindow.xaml.cs
+using System;
+using System.Threading;
+using System.Windows;
+
+namespace PoolDemo
+{
+    // Datenobjekt: alles, was EIN Auftrag braucht
+    public class Job
+    {
+        public int Number { get; set; }
+        public int Duration { get; set; }
+    }
+
+    public partial class MainWindow : Window
+    {
+        public MainWindow()
+        {
+            InitializeComponent();
+        }
+
+        private void btnStart_Click(object sender, RoutedEventArgs e)
+        {
+            int count = 10;
+            progressBar1.Maximum = count;      // ein Schritt pro Auftrag
+            progressBar1.Value = 0;
+            listBox1.Items.Clear();
+            btnStart.IsEnabled = false;
+
+            Random rnd = new Random();         // nur hier im GUI-Thread benutzt
+            for (int i = 1; i <= count; i++)
+            {
+                Job job = new Job();           // für JEDEN Auftrag ein eigenes Objekt
+                job.Number = i;
+                job.Duration = rnd.Next(200, 2000);
+                ThreadPool.QueueUserWorkItem(new WaitCallback(Worker), job);
+            }
+        }
+
+        // läuft in einem Thread des ThreadPools
+        private void Worker(object a)
+        {
+            Job job = a as Job;
+            Thread.Sleep(job.Duration);        // steht für die eigentliche Arbeit
+
+            Dispatcher.BeginInvoke(new Action(() =>
+            {
+                listBox1.Items.Add("Auftrag " + job.Number + " fertig nach " + job.Duration + " ms");
+                progressBar1.Value++;
+                if (progressBar1.Value == progressBar1.Maximum)     // der letzte Auftrag ist fertig
+                {
+                    btnStart.IsEnabled = true;
+                }
+            }));
+        }
+    }
+}
+@@end
+<p>Die Aufträge werden in beliebiger Reihenfolge fertig, und es laufen nicht unbedingt alle zehn gleichzeitig – der Pool entscheidet selbst, wie viele Threads er verwendet.</p>
+
+<div class="box fehler">
+<h4>Häufige Fehler</h4>
+<ul>
+  <li><span class="err">CS0123: No overload for 'Worker' matches delegate 'WaitCallback'</span> – die Methode hat nicht genau einen Parameter vom Typ <code>object</code>.</li>
+  <li><span class="err">NullReferenceException</span> in der ersten Zeile des Workers – <code>a as ImageData</code> ergibt <code>null</code>, weil etwas anderes übergeben wurde (z. B. nur der Dateiname).</li>
+  <li>Ein einziges Datenobjekt vor der Schleife erzeugt und in der Schleife immer wieder verändert → alle Worker sehen die Werte des letzten Durchlaufs. <code>new</code> gehört <b>in</b> die Schleife.</li>
+  <li>Controls im Worker gelesen (<code>chkFlip.IsChecked</code>, <code>sldQuality.Value</code>) → <span class="err">InvalidOperationException</span>. Alles vorher ins Datenobjekt packen.</li>
+</ul>
+</div>
+
+<div class="task">
+<h4>Mini-Check 1: Lückentext</h4>
+<p>Die n-te Primzahl soll im ThreadPool berechnet werden (HÜ 7).</p>
+@@cs
+int n = 465;
+ThreadPool.________________(new ____________(Worker), __);
+
+private void Worker(______ a)
+{
+    int n = ______;
+}
+@@end
+<details><summary>Antwort</summary><p><code>ThreadPool.QueueUserWorkItem(new WaitCallback(Worker), n);</code> – <code>private void Worker(object a)</code> – <code>int n = (int)a;</code></p></details>
+</div>
+
+<div class="task">
+<h4>Mini-Check 2</h4>
+<p>Im Beispiel oben steht <code>progressBar1.Value++</code> ohne <code>lock</code>, obwohl zehn Worker gleichzeitig laufen. Warum ist das trotzdem richtig?</p>
+<details><summary>Antwort</summary><p>Die Zeile steht im <code>BeginInvoke</code>-Block. Diese Blöcke führt alle der GUI-Thread aus, einen nach dem anderen – es gibt nie zwei gleichzeitig.</p></details>
+</div>
+
+<div class="task">
+<h4>Code-Übung: „Läuft noch …“ (Vorstufe zu HÜ 7)</h4>
+<p>Fenster mit TextBox (Sekunden), Button „Starten“, Label und ListBox. Jeder Klick gibt einen Auftrag in den ThreadPool, der so viele Sekunden schläft, wie in der TextBox steht, und dann „Auftrag mit N s fertig“ in die ListBox schreibt. Der Button bleibt aktiv – man kann mehrere Aufträge gleichzeitig starten. Das Label zeigt „N Aufträge laufen“ und, wenn keiner mehr läuft, „Bereit“.</p>
+<details><summary>Hinweis 1</summary><p>Du brauchst ein Feld <code>private int running = 0;</code>. Erhöhen im Button-Handler, verringern im <code>BeginInvoke</code>-Block des Workers – beides läuft im GUI-Thread, also ohne lock.</p></details>
+<details><summary>Hinweis 2</summary><p>Die Sekunden im Handler mit <code>TryParse</code> lesen und als zweiten Parameter an <code>QueueUserWorkItem</code> geben. Im Worker: <code>int seconds = (int)a; Thread.Sleep(seconds * 1000);</code></p></details>
+<details><summary>Lösung</summary>
+@@xaml check=m8b/MainWindow.xaml
+<Window x:Class="LaeuftNoch.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Läuft noch" Height="300" Width="360">
+    <DockPanel Margin="10">
+        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal">
+            <Label Content="Sekunden:"/>
+            <TextBox Name="txtSeconds" Width="50" Margin="3" Text="3"/>
+            <Button Name="btnStart" Content="Starten" Margin="3" Click="btnStart_Click"/>
+        </StackPanel>
+        <Label Name="lblStatus" DockPanel.Dock="Top" Content="Bereit"/>
+        <ListBox Name="listBox1"/>
+    </DockPanel>
+</Window>
+@@end
+@@cs check=m8b/MainWindow.xaml.cs
+using System;
+using System.Threading;
+using System.Windows;
+
+namespace LaeuftNoch
+{
+    public partial class MainWindow : Window
+    {
+        private int running = 0;        // nur im GUI-Thread verändert -> kein lock
+
+        public MainWindow()
+        {
+            InitializeComponent();
+        }
+
+        private void btnStart_Click(object sender, RoutedEventArgs e)
+        {
+            int seconds;
+            if (!int.TryParse(txtSeconds.Text, out seconds) || seconds < 0)
+            {
+                MessageBox.Show("Bitte eine Zahl ab 0 eingeben!");
+                return;
+            }
+
+            running++;
+            lblStatus.Content = running + " Aufträge laufen";
+            ThreadPool.QueueUserWorkItem(new WaitCallback(Worker), seconds);
+        }
+
+        private void Worker(object a)
+        {
+            int seconds = (int)a;
+            Thread.Sleep(seconds * 1000);
+
+            Dispatcher.BeginInvoke(new Action(() =>
+            {
+                listBox1.Items.Add("Auftrag mit " + seconds + " s fertig");
+                running--;
+                if (running == 0)
+                {
+                    lblStatus.Content = "Bereit";
+                }
+                else
+                {
+                    lblStatus.Content = running + " Aufträge laufen";
+                }
+            }));
+        }
+    }
+}
+@@end
+</details>
+</div>
+
+<div class="box merke">
+<h4>Merke</h4>
+<ul>
+  <li><code>ThreadPool.QueueUserWorkItem(new WaitCallback(Worker), data);</code> und <code>private void Worker(object a)</code>.</li>
+  <li>Mehrere Werte → eigene Klasse als Datenobjekt, für jeden Auftrag ein <b>neues</b> Objekt.</li>
+  <li>Kein <code>Join</code>: „alle fertig“ im Dispatcher-Block mitzählen.</li>
+</ul>
+</div>
+</section>

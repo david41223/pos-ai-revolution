@@ -1,0 +1,40 @@
+﻿<Window x:Class="ImageRotator.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Image Rotator" Height="330" Width="560">
+    <StackPanel Margin="10">
+        <StackPanel Orientation="Horizontal">
+            <Label Content="Ordner:" Width="100"/>
+            <TextBox Name="txtFolder" Width="300" Margin="3"/>
+            <Button Name="btnFolder" Content="Ordner wählen..." Margin="3" Padding="8,0" Click="btnFolder_Click"/>
+        </StackPanel>
+
+        <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+            <Label Content="Spiegeln:" Width="100"/>
+            <CheckBox Name="chkFlipHorizontal" Content="horizontal" Margin="3,6,15,3"/>
+            <CheckBox Name="chkFlipVertical" Content="vertikal" Margin="3,6,3,3"/>
+        </StackPanel>
+
+        <StackPanel Orientation="Horizontal">
+            <Label Content="Drehen:" Width="100"/>
+            <ComboBox Name="cmbRotation" Width="100" Margin="3" SelectedIndex="0">
+                <ComboBoxItem Content="0°"/>
+                <ComboBoxItem Content="90°"/>
+                <ComboBoxItem Content="180°"/>
+                <ComboBoxItem Content="270°"/>
+            </ComboBox>
+        </StackPanel>
+
+        <StackPanel Orientation="Horizontal">
+            <Label Content="JPEG-Qualität:" Width="100"/>
+            <!-- lblQuality steht VOR dem Slider: ValueChanged feuert schon beim Laden des XAML -->
+            <Label Name="lblQuality" Content="80" Width="35"/>
+            <Slider Name="sldQuality" Minimum="30" Maximum="100" Value="80" Width="260" Margin="3,6,3,3"
+                    ValueChanged="sldQuality_ValueChanged"/>
+        </StackPanel>
+
+        <Button Name="btnStart" Content="Start" Width="100" HorizontalAlignment="Left" Margin="3,12,3,8" Click="btnStart_Click"/>
+        <ProgressBar Name="progressBar1" Height="22" Margin="3"/>
+        <Label Name="lblStatus" Content="Bereit"/>
+    </StackPanel>
+</Window>

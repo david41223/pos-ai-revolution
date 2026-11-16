@@ -1,0 +1,394 @@
+<section id="cheat" data-nav="Cheat-Sheet" data-group="Prüfung" data-min="10">
+<h2>Cheat-Sheet: die Muster zum Auswendiglernen</h2>
+<p>Alle Muster stammen aus den Lösungen der Hausübungen. Wenn du diese acht Blöcke frei hinschreiben kannst, kannst du jede der neun Übungen zusammensetzen.</p>
+
+<h3>1 · Thread starten (mit Parameter)</h3>
+@@cs
+using System.Threading;
+
+Thread t = new Thread(Run);                                // Methode ohne Klammern
+t.IsBackground = true;                                     // endet mit dem Programm
+t.Start();
+
+Thread t1 = new Thread(new ParameterizedThreadStart(Count));   // void Count(object o) { int id = (int)o; }
+t1.Start(2);
+
+Thread t2 = new Thread(() => FloodFill(x, y, old, _new));  // Lambda: beliebige Parameter
+t2.Start();
+
+t.Join();                                                  // warten - NIE im GUI-Thread
+Thread.Sleep(1000);                                        // aktueller Thread schläft - NIE im GUI-Thread
+@@end
+
+<h3>2 · Akteur-Klasse mit Start und Stopp</h3>
+@@cs
+public class Philosopher
+{
+    public bool Running { get; set; }
+    private Thread thread;
+    private TextBox textbox;
+
+    public void Start()
+    {
+        Running = true;
+        thread = new Thread(Live);       // jedes Mal ein neuer Thread
+        thread.IsBackground = true;
+        thread.Start();
+    }
+
+    public void Stop()
+    {
+        Running = false;
+        thread.Interrupt();              // weckt aus Sleep / Wait
+    }
+
+    private void Live()
+    {
+        try
+        {
+            while (Running)
+            {
+                // arbeiten, schlafen, Ressource benutzen
+            }
+        }
+        catch (ThreadInterruptedException)
+        {
+        }
+    }
+}
+@@end
+
+<h3>3 · GUI aus einem Thread ändern</h3>
+@@cs
+using System.Windows.Controls;   // TextBox, Label, ListBox
+using System.Windows.Media;      // Brushes
+
+textbox.Dispatcher.BeginInvoke(new Action(() =>
+{
+    textbox.Text = "isst";
+    textbox.Background = Brushes.LightGreen;
+}));
+// Invoke statt BeginInvoke: wartet, bis die GUI fertig ist (nur wenn ein Wert zurückkommen muss)
+@@end
+
+<h3>4 · <code>lock</code></h3>
+@@cs
+private object lockObj = new object();   // EIN Objekt für alle Threads, Feld der gemeinsamen Klasse
+
+lock (lockObj)
+{
+    counter++;                           // immer nur ein Thread gleichzeitig
+}
+@@end
+
+<h3>5 · Warten auf eine Bedingung</h3>
+@@cs
+lock (lockObj)
+{
+    while (!bedingung)                   // while, nicht if
+    {
+        Monitor.Wait(lockObj);           // gibt das lock frei und schläft
+    }
+    // Zustand ändern
+    Monitor.PulseAll(lockObj);           // alle Wartenden wecken
+}
+@@end
+
+<h3>6 · ThreadPool</h3>
+@@cs
+ThreadPool.QueueUserWorkItem(new WaitCallback(Worker), data);
+
+private void Worker(object a)
+{
+    ImageData data = a as ImageData;     // bei Zahlen: int n = (int)a;
+    // arbeiten
+    Dispatcher.BeginInvoke(new Action(() =>
+    {
+        progressBar1.Value++;            // im GUI-Thread -> kein lock nötig
+    }));
+}
+@@end
+
+<h3>7 · Eingabe prüfen, Ausgabe, ListBox</h3>
+@@cs
+int count;
+if (!int.TryParse(txtCount.Text, out count) || count < 1)
+{
+    MessageBox.Show("Bitte eine Zahl ab 1 eingeben!");
+    return;
+}
+
+lblStatus.Content = "Text";              // Label: Content
+txtStatus.Text = "Text";                 // TextBox: Text
+btnStart.IsEnabled = false;
+
+listBox1.Items.Add("Neuer Text");        // Code aus HÜ 9: hinzufügen + nach unten scrollen
+listBox1.Items.MoveCurrentToLast();
+listBox1.ScrollIntoView(listBox1.Items.CurrentItem);
+@@end
+
+<h3>8 · Vererbung</h3>
+@@cs
+public class Crossroad
+{
+    protected object lockObj = new object();
+    public virtual void cross(Car car) { }
+}
+
+public class LargeCrossroad : Crossroad
+{
+    public override void cross(Car car) { }
+}
+
+Crossroad crossroad = new LargeCrossroad();    // Variable vom Basistyp
+crossroad.cross(car);                          // ruft die Version von LargeCrossroad auf
+@@end
+
+<h3>Komplettes Startgerüst: WPF + Akteur + Ressource</h3>
+<p>Dieses Gerüst kompiliert und läuft. Kopiere es dir auf den USB-Stick – daraus wird mit anderen Namen und Bedingungen jede der Simulations-Übungen (3, 4, 8, 9).</p>
+@@xaml check=cheat/MainWindow.xaml
+<Window x:Class="Geruest.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Gerüst" Height="350" Width="460">
+    <DockPanel Margin="10">
+        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal">
+            <Label Content="Anzahl:"/>
+            <TextBox Name="txtCount" Width="50" Margin="3" Text="5"/>
+            <Button Name="btnStart" Content="Start" Width="70" Margin="3" Click="btnStart_Click"/>
+            <Button Name="btnStop" Content="Stopp" Width="70" Margin="3" IsEnabled="False" Click="btnStop_Click"/>
+        </StackPanel>
+        <ListBox Name="listBox1" Margin="3"/>
+    </DockPanel>
+</Window>
+@@end
+@@cs check=cheat/Resource.cs
+using System;
+using System.Threading;
+using System.Windows.Controls;
+
+namespace Geruest
+{
+    // Ressource: gemeinsamer Zustand + die ganze Synchronisation
+    public class Resource
+    {
+        private bool busy = false;
+        private object lockObj = new object();
+        private ListBox listBox1;
+
+        public Resource(ListBox listBox1)
+        {
+            this.listBox1 = listBox1;
+        }
+
+        public void Enter(string name)
+        {
+            lock (lockObj)
+            {
+                while (busy)                         // <- hier steht die Bedingung der Aufgabe
+                {
+                    Monitor.Wait(lockObj);
+                }
+                busy = true;
+                Log(name + " ist an der Reihe");
+            }
+        }
+
+        public void Leave(string name)
+        {
+            lock (lockObj)
+            {
+                busy = false;
+                Log(name + " ist fertig");
+                Monitor.PulseAll(lockObj);
+            }
+        }
+
+        public void Log(string text)
+        {
+            listBox1.Dispatcher.BeginInvoke(new Action(() =>
+            {
+                listBox1.Items.Add(text);
+                listBox1.Items.MoveCurrentToLast();
+                listBox1.ScrollIntoView(listBox1.Items.CurrentItem);
+            }));
+        }
+    }
+}
+@@end
+@@cs check=cheat/Actor.cs
+using System;
+using System.Threading;
+
+namespace Geruest
+{
+    // Akteur: ein Thread pro Objekt
+    public class Actor
+    {
+        public bool Running { get; set; }
+
+        private string name;
+        private Resource resource;
+        private Thread thread;
+        private Random rnd = new Random();
+
+        public Actor(string name, Resource resource)
+        {
+            this.name = name;
+            this.resource = resource;
+        }
+
+        public void Start()
+        {
+            Running = true;
+            thread = new Thread(Run);
+            thread.IsBackground = true;
+            thread.Start();
+        }
+
+        public void Stop()
+        {
+            Running = false;
+            thread.Interrupt();
+        }
+
+        private void Run()
+        {
+            try
+            {
+                while (Running)
+                {
+                    Thread.Sleep(rnd.Next(500, 2000));    // etwas anderes tun
+                    resource.Enter(name);                 // wartet, bis die Ressource frei ist
+                    try
+                    {
+                        Thread.Sleep(1000);               // Ressource benutzen
+                    }
+                    finally
+                    {
+                        resource.Leave(name);             // auch beim Stoppen wieder freigeben
+                    }
+                }
+            }
+            catch (ThreadInterruptedException)
+            {
+                // Stopp gedrückt
+            }
+        }
+    }
+}
+@@end
+@@cs check=cheat/MainWindow.xaml.cs
+using System.Windows;
+
+namespace Geruest
+{
+    public partial class MainWindow : Window
+    {
+        private Actor[] actors;
+
+        public MainWindow()
+        {
+            InitializeComponent();
+        }
+
+        private void btnStart_Click(object sender, RoutedEventArgs e)
+        {
+            int count;
+            if (!int.TryParse(txtCount.Text, out count) || count < 1)
+            {
+                MessageBox.Show("Bitte eine Zahl ab 1 eingeben!");
+                return;
+            }
+
+            listBox1.Items.Clear();
+            Resource resource = new Resource(listBox1);       // EINE Ressource für alle
+
+            actors = new Actor[count];
+            for (int i = 0; i < count; i++)
+            {
+                actors[i] = new Actor("Akteur " + (i + 1), resource);
+            }
+            foreach (Actor a in actors)
+            {
+                a.Start();
+            }
+
+            btnStart.IsEnabled = false;
+            btnStop.IsEnabled = true;
+        }
+
+        private void btnStop_Click(object sender, RoutedEventArgs e)
+        {
+            foreach (Actor a in actors)
+            {
+                a.Stop();
+            }
+            btnStart.IsEnabled = true;
+            btnStop.IsEnabled = false;
+        }
+    }
+}
+@@end
+</section>
+
+<section id="pa" data-nav="Prüfungsstrategie &amp; Lernplan" data-group="Prüfung" data-min="5">
+<h2>Prüfungsstrategie &amp; Lernplan</h2>
+
+<div class="box tipp">
+<h4>Vor der PA</h4>
+<p>Du darfst einen eigenen USB-Stick verwenden: Kopiere <code>crashkurs.html</code> und den Ordner <code>loesungen/</code> darauf. Der Kurs funktioniert offline, und die Projekte lassen sich direkt in Visual Studio öffnen.</p>
+</div>
+
+<h3>Ablauf für eine Aufgabe</h3>
+<ol>
+  <li><b>Angabe ganz lesen (5 min).</b> Unterstreiche: Welche Klassen sind verlangt? Wer ist ein Thread? Was teilen sie sich? Welche Controls?</li>
+  <li><b>Auf Papier (5 min):</b> Ressource (Zustand + Wartebedingungen), Akteure (Schleife in Stichworten), GUI-Skizze.</li>
+  <li><b>Projekt + GUI (10–15 min):</b> richtiges Template, XAML mit Namen, leere Handler. <kbd>F5</kbd> – das Fenster muss aufgehen.</li>
+  <li><b>Ein Akteur ohne Synchronisation:</b> Thread startet, zeigt per Dispatcher etwas an. <kbd>F5</kbd>.</li>
+  <li><b>Ressource mit lock / Wait / PulseAll.</b> <kbd>F5</kbd>.</li>
+  <li><b>Stoppen, Eingaben prüfen, Farben, Extras.</b></li>
+  <li><b>Letzte 10 Minuten:</b> nichts Neues mehr anfangen. Kompiliert es? Startet es? Kommentar dazuschreiben, was fehlt.</li>
+</ol>
+<p><b>Zeiteinteilung:</b> grob ein Viertel GUI, die Hälfte Threads und Synchronisation, ein Viertel Stoppen/Feinschliff/Puffer. Lauffähig geht vor vollständig.</p>
+
+<h3>Wenn etwas nicht geht</h3>
+<table>
+<tr><th>Symptom</th><th>Erste Maßnahme</th></tr>
+<tr><td>Kompiliert nicht</td><td>Fehlerliste, <b>ersten</b> Fehler beheben. Rote Wellenlinie + <kbd>Strg+.</kbd> für fehlende <code>using</code>.</td></tr>
+<tr><td>Absturz mit <span class="err">InvalidOperationException … different thread owns it</span></td><td>Control-Zugriff im Thread → in <code>Dispatcher.BeginInvoke</code> packen (auch Lesen!).</td></tr>
+<tr><td>Absturz mit <span class="err">SynchronizationLockException</span></td><td><code>Wait</code>/<code>Pulse</code> steht nicht im <code>lock</code> desselben Objekts.</td></tr>
+<tr><td>Fenster eingefroren</td><td><code>Sleep</code>, <code>Join</code> oder lange Schleife im Handler → in einen Thread verschieben.</td></tr>
+<tr><td>Alles steht, Fenster reagiert noch</td><td>Deadlock oder fehlendes <code>PulseAll</code>: „Alle unterbrechen“ → Debuggen → Fenster → Threads → wo wartet jeder?</td></tr>
+<tr><td>Zahlen stimmen manchmal nicht</td><td>Race Condition: Welche Variable wird von mehreren Threads verändert? → <code>lock</code>.</td></tr>
+<tr><td>Programm endet nicht</td><td><code>IsBackground = true</code> fehlt.</td></tr>
+</table>
+
+<h3>Top 10 Fehler, die Punkte kosten</h3>
+<ol>
+  <li>Control aus einem Thread angefasst – ohne Dispatcher.</li>
+  <li>Gemeinsame Variable ohne <code>lock</code> – oder jeder Thread mit eigenem lock-Objekt.</li>
+  <li><code>Monitor.Wait</code> mit <code>if</code> statt <code>while</code>, oder das <code>PulseAll</code> vergessen.</li>
+  <li>Gemeinsames Objekt in der Schleife erzeugt (jedes Auto hat seine eigene Kreuzung).</li>
+  <li><code>new Thread(Run())</code> mit Klammern, oder <code>Start()</code> vergessen.</li>
+  <li>Stoppen nur mit Flag, ohne <code>Interrupt()</code> – oder <code>Interrupt()</code> ohne <code>try</code>/<code>catch</code>.</li>
+  <li><code>Thread.Sleep</code> oder <code>Join</code> im Button-Handler.</li>
+  <li><code>int.Parse</code> auf eine leere TextBox.</li>
+  <li><code>virtual</code>/<code>override</code> vergessen – die Basis-Methode läuft.</li>
+  <li>Falsches Template („.NET Framework“) oder <code>Name</code> im XAML passt nicht zum Code.</li>
+</ol>
+
+<h3>Lernplan für ca. 5 Stunden</h3>
+<table>
+<tr><th>Block</th><th>Inhalt</th><th>Dauer</th></tr>
+<tr><td>1</td><td><a href="#start">Übersicht</a>, <a href="#m1">Modul 1</a>, <a href="#m2">2</a>, <a href="#m3">3</a> – Visual Studio offen, alles mittippen</td><td>60 min</td></tr>
+<tr><td></td><td><i>Pause</i></td><td>10 min</td></tr>
+<tr><td>2</td><td><a href="#m4">Modul 4 (WPF)</a>, <a href="#m5">Modul 5 (Threads)</a></td><td>60 min</td></tr>
+<tr><td></td><td><i>Pause</i></td><td>10 min</td></tr>
+<tr><td>3</td><td><a href="#m6">Modul 6</a>, <a href="#m7">7</a>, <a href="#m8">8</a>, <a href="#m9">9</a> – der Kern. Die Code-Übungen von 6 und 9 wirklich selbst schreiben.</td><td>70 min</td></tr>
+<tr><td></td><td><i>Pause</i></td><td>15 min</td></tr>
+<tr><td>4</td><td>Hausübungen: alle neun Pläne lesen und die Musterlösungen in Visual Studio starten. Selbst nachbauen in dieser Reihenfolge, so weit die Zeit reicht: <a href="#h1">HÜ 1</a> → <a href="#h3">HÜ 3</a> → <a href="#h9">HÜ 9</a> → <a href="#h6">HÜ 6</a> → <a href="#h8">HÜ 8</a></td><td>85 min</td></tr>
+<tr><td>5</td><td><a href="#cheat">Cheat-Sheet</a> auswendig aufschreiben, dann diese Seite</td><td>15 min</td></tr>
+</table>
+<p>Wenn die Zeit knapp wird: Module 5, 6, 7 und 9 nie überspringen. Kürzen kannst du bei HÜ 5 und 7 (kommen mit Sondertechniken, die nur dort vorkommen) und bei den Mini-Checks von Modul 2.</p>
+</section>
